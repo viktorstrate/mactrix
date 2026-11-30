@@ -30,4 +30,7 @@ public struct SidebarSectionCollapsibility: Codable, Equatable {
 
   /// Whether the spaces section is expanded.
   public var spaces = true
+
+  /// Whether the directs and rooms (chats) section is expanded (in case it's configured).
+  public var directsAndRooms = true
 }
