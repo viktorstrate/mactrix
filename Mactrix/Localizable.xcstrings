@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {
-      "shouldTranslate" : false
+
     },
     "(edited)" : {
       "localizations" : {
@@ -123,6 +123,9 @@
           }
         }
       }
+    },
+    "%@: " : {
+
     },
     "%lld other events" : {
       "localizations" : {
@@ -753,7 +756,7 @@
       }
     },
     "Body" : {
-      "shouldTranslate" : false
+
     },
     "Call answered" : {
       "localizations" : {
@@ -1209,6 +1212,9 @@
         }
       }
     },
+    "Chats" : {
+
+    },
     "Checking for a backup…" : {
       "localizations" : {
         "da" : {
@@ -1348,7 +1354,7 @@
       }
     },
     "Content" : {
-      "shouldTranslate" : false
+
     },
     "Conversation" : {
       "localizations" : {
@@ -3721,6 +3727,9 @@
         }
       }
     },
+    "Merge directs and rooms" : {
+
+    },
     "Message" : {
       "localizations" : {
         "da" : {
@@ -3800,6 +3809,9 @@
           }
         }
       }
+    },
+    "Message results" : {
+
     },
     "Message Source" : {
       "localizations" : {
@@ -4734,7 +4746,7 @@
       }
     },
     "Real content" : {
-      "shouldTranslate" : false
+
     },
     "Recently Used" : {
       "localizations" : {
@@ -5451,6 +5463,7 @@
       }
     },
     "Search messages" : {
+      "extractionState" : "stale",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -5515,7 +5528,7 @@
       }
     },
     "Section name" : {
-      "shouldTranslate" : false
+
     },
     "Select a room" : {
       "localizations" : {
@@ -8484,6 +8497,9 @@
           }
         }
       }
+    },
+    "Voice message" : {
+
     },
     "Welcome to Mactrix" : {
       "localizations" : {
