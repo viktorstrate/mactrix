@@ -12,6 +12,7 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
   let room: Room
   let timeline: LiveTimeline
   let composer: ChatComposerState
+  private var attachFileObserver: NSObjectProtocol?
   private let container = ChatComposerContainer()
   var composerView: ChatComposerContainer {
     loadViewIfNeeded()
@@ -83,6 +84,16 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
     container.dropDestination.onDrop = { [weak self] pasteboard in
       self?.importAttachments(from: pasteboard) ?? false
     }
+    container.attachButton.target = self
+    container.attachButton.action = #selector(attachButtonClicked)
+    attachFileObserver = NotificationCenter.default.addObserver(
+      forName: .composerAttachFile, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, self.view.window?.isKeyWindow == true else { return }
+        self.showAttachFilePanel()
+      }
+    }
     container.reply.onClick = { [weak self] in self?.composer.cancelReply() }
     container.attachments.onRemove = { [weak self] id in self?.removeAttachment(id: id) }
     container.attachments.onPreview = { [weak self] id in self?.showPreview(id: id) }
@@ -144,6 +155,7 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
       placeholder: placeholder, fontSize: fontSize)
     let enabled = composer.isDraftLoaded
     container.dropDestination.enabled = enabled
+    container.attachButton.isEnabled = enabled
     switch composer.reply {
     case .resolved(let target):
       let details = EmbeddedEventDetails.ready(
@@ -202,9 +214,32 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
 
   @discardableResult
   func importAttachments(from pasteboard: NSPasteboard) -> Bool {
-    guard composer.isDraftLoaded else { return false }
-    let inputs = ComposerAttachmentInputAdapter.inputs(from: pasteboard, captureFiles: true)
-    guard !inputs.isEmpty else { return false }
+    importAttachments(
+      ComposerAttachmentInputAdapter.inputs(from: pasteboard, captureFiles: true))
+  }
+
+  /// Presents an open panel and imports selected files into the composer.
+  func showAttachFilePanel() {
+    guard composer.isDraftLoaded, let window = view.window else { return }
+    let panel = NSOpenPanel()
+    panel.canChooseFiles = true
+    panel.canChooseDirectories = false
+    panel.allowsMultipleSelection = true
+    panel.message = String(localized: "Choose photos, videos or files to send")
+    panel.prompt = String(localized: "Attach")
+    panel.beginSheetModal(for: window) { [weak self] response in
+      guard response == .OK, let self else { return }
+      self.importAttachments(panel.urls.map { .file($0) })
+    }
+  }
+
+  @objc private func attachButtonClicked() {
+    showAttachFilePanel()
+  }
+
+  @discardableResult
+  private func importAttachments(_ inputs: [ComposerAttachmentImporter.Input]) -> Bool {
+    guard composer.isDraftLoaded, !inputs.isEmpty else { return false }
     let id = UUID()
     actionTasks[id] = Task { [weak self] in
       var attachments: [ComposerAttachment] = []
@@ -233,6 +268,10 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
   }
 
   func tearDown() {
+    if let attachFileObserver {
+      NotificationCenter.default.removeObserver(attachFileObserver)
+      self.attachFileObserver = nil
+    }
     draftLoadTask?.cancel()
     draftLoadTask = nil
     draftSaveTask?.cancel()
@@ -248,6 +287,10 @@ final class ChatInputViewController: NSViewController, NSTextViewDelegate {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+extension Notification.Name {
+  static let composerAttachFile = Notification.Name("Mactrix.composerAttachFile")
 }
 
 extension ChatInputViewController: @preconcurrency QLPreviewPanelDataSource {

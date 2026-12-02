@@ -144,6 +144,12 @@ public struct AppCommands: Commands {
       )
       .keyboardShortcut("p", modifiers: [.command, .option])
 
+      Button("Attach File…") {
+        NotificationCenter.default.post(name: .composerAttachFile, object: nil)
+      }
+      .keyboardShortcut("a", modifiers: [.command, .shift])
+      .disabled(windowState == nil)
+
       Divider()
 
       if filenames.count > 1 {
