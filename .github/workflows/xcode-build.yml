@@ -61,6 +61,7 @@ jobs:
             MACTRIX_GIT_COMMIT="$APP_COMMIT" \
             -destination 'platform=macOS' \
             -archivePath ./Mactrix.xcarchive
+          tar -czf Mactrix.xcarchive.tar.gz Mactrix.xcarchive
       - name: Upload Artifact
         if: |
           matrix.macos-version == 'macos-26' &&
@@ -68,5 +69,7 @@ jobs:
           (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: actions/upload-artifact@v4
         with:
-          name: Mactrix.app
-          path: ./Mactrix.xcarchive/Products/Applications/
+          name: Mactrix.xcarchive
+          path: ./Mactrix.xcarchive.tar.gz
+          compression-level: 0
+          if-no-files-found: error
