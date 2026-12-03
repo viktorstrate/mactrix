@@ -95,15 +95,25 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
   }
 
   static func supports(content: MsgLikeContent) -> Bool {
-    guard case .message(let message) = content.kind else { return false }
-    if case .image = message.msgType { return true }
-    return false
+    image(from: content) != nil
+  }
+
+  /// Extracts image content from an image message or an `m.sticker` event.
+  static func image(from content: MsgLikeContent) -> ImageMessageContent? {
+    switch content.kind {
+    case .message(let message):
+      guard case .image(let image) = message.msgType else { return nil }
+      return image
+    case .sticker(let body, let info, let source):
+      return ImageMessageContent(
+        filename: body, caption: nil, formattedCaption: nil, source: source, info: info)
+    default:
+      return nil
+    }
   }
 
   func configure(content: MsgLikeContent, matrixClient: MatrixClient?) {
-    guard case .message(let message) = content.kind,
-      case .image(let image) = message.msgType
-    else { return }
+    guard let image = Self.image(from: content) else { return }
 
     configure(image: image, matrixClient: matrixClient)
   }
@@ -129,6 +139,7 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
     sourceURL = url
     errorLabel.isHidden = true
     imageButton.toolTip = image.filename
+    imageButton.setAccessibilityLabel(image.filename)
     imageView.image = MatrixClient.imageCache.object(forKey: NSString(string: url))
     imageButton.isEnabled = imageView.image != nil
     if imageView.image == nil {
@@ -159,9 +170,7 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
   }
 
   func height(for content: MsgLikeContent, width: CGFloat) -> CGFloat {
-    guard case .message(let message) = content.kind,
-      case .image(let image) = message.msgType
-    else { return 0 }
+    guard let image = Self.image(from: content) else { return 0 }
     return height(for: image, width: width)
   }
 
