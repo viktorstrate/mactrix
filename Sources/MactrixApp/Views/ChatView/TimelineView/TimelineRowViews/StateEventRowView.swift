@@ -165,7 +165,7 @@ final class StateEventRowView: NSView {
   }
 
   private static func makeDescriptionView() -> MessageTextView {
-    let view = MessageTextView(frame: .zero)
+    let view = MessageTextView()
 
     view.textContainer?.heightTracksTextView = false
     view.textContainer?.containerSize.height = .greatestFiniteMagnitude

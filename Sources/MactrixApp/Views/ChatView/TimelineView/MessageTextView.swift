@@ -52,15 +52,9 @@ class MessageTextView: NSTextView, NSTextViewDelegate, MentionAttachmentHost {
     super.cursorUpdate(with: event)
   }
 
-  private let content = NSTextContentStorage()
-
-  override init(frame frameRect: NSRect) {
-    let manager = NSTextLayoutManager()
-    let container = NSTextContainer(
-      size: NSSize(width: frameRect.width, height: CGFloat.greatestFiniteMagnitude))
-    content.addTextLayoutManager(manager)
-    manager.textContainer = container
-    super.init(frame: frameRect, textContainer: container)
+  convenience init() {
+    self.init(usingTextLayoutManager: true)
+    textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
     configure()
   }
 
@@ -76,11 +70,6 @@ class MessageTextView: NSTextView, NSTextViewDelegate, MentionAttachmentHost {
     textContainer?.widthTracksTextView = true
     isHorizontallyResizable = false
     translatesAutoresizingMaskIntoConstraints = false
-  }
-
-  @available(*, unavailable)
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
   }
 
   override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {

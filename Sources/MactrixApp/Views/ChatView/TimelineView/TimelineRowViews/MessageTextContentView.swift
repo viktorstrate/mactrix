@@ -12,7 +12,7 @@ final class MessageTextContentView: NSView, MessageContentRowView {
   var onSelectRequest: (() -> Void)?
   var onArrowKey: ((TimelineSelectionDirection) -> Void)?
 
-  private let bodyText = MessageTextView(frame: .zero)
+  private let bodyText = MessageTextView()
 
   var cachedEditingView: MessageEditingView? = nil
   public var isEditing: Bool { cachedEditingView?.isEditing ?? false }
