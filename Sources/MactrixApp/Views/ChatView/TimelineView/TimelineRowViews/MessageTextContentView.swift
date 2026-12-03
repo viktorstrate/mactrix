@@ -45,7 +45,8 @@ final class MessageTextContentView: NSView, MessageContentRowView {
   }
 
   private func setText(_ text: NSAttributedString, matrixClient: MatrixClient?) {
-    let text = MentionText.replacingUserLinks(in: text, imageLoader: matrixClient)
+    let linked = LinkDetector.linkifyingBareURLs(in: text)
+    let text = MentionText.replacingUserLinks(in: linked, imageLoader: matrixClient)
     bodyText.textStorage?.setAttributedString(text)
     if let matrixClient {
       MentionAvatarLoader.shared(for: matrixClient).restoreAvatars(in: text)
