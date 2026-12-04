@@ -12,6 +12,7 @@ private final class ComposerGlassView: NSGlassEffectView {
 
 final class ChatComposerContainer: NSView {
   private static let horizontalInset: CGFloat = 16
+  private static let attachGutter: CGFloat = 30
   private static let sectionSpacing: CGFloat = 8
   private static let replyInset: CGFloat = 10
   private static let bottomSpacing: CGFloat = 10
@@ -20,6 +21,11 @@ final class ChatComposerContainer: NSView {
   let reply = MessageReplyPreviewView()
   let attachments = ComposerAttachmentPreviewStrip()
   let dropDestination = ComposerAttachmentDropDestination()
+  let attachButton = NSButton(
+    image: NSImage(
+      systemSymbolName: "plus.circle",
+      accessibilityDescription: String(localized: "Attach File"))!,
+    target: nil, action: nil)
 
   @MainActor
   private struct Section {
@@ -53,6 +59,14 @@ final class ChatComposerContainer: NSView {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
+
+    attachButton.isBordered = false
+    attachButton.symbolConfiguration = .init(pointSize: 17, weight: .regular)
+    attachButton.contentTintColor = .secondaryLabelColor
+    attachButton.toolTip = String(localized: "Attach File… (⇧⌘A)")
+    attachButton.setAccessibilityIdentifier("composer-attach")
+    attachButton.translatesAutoresizingMaskIntoConstraints = true
+    addSubview(attachButton)
 
     for view in [surface, highlight] {
       view.wantsLayer = true
@@ -167,7 +181,7 @@ final class ChatComposerContainer: NSView {
   private func measuredSections(for width: CGFloat) -> [(
     section: Section, height: CGFloat, spacingAfter: CGFloat
   )] {
-    let contentWidth = max(1, width - 2 * Self.horizontalInset)
+    let contentWidth = max(1, width - 2 * Self.horizontalInset - Self.attachGutter)
     let visible = sections.filter { !$0.view.isHidden }
     return visible.enumerated().map { index, section in
       let next = visible.dropFirst(index + 1).first
@@ -209,9 +223,11 @@ final class ChatComposerContainer: NSView {
   override func layout() {
     updateSectionHeights(for: bounds.width)
     stack.frame = NSRect(
-      x: Self.horizontalInset, y: Self.bottomSpacing,
-      width: max(0, bounds.width - 2 * Self.horizontalInset),
+      x: Self.horizontalInset + Self.attachGutter, y: Self.bottomSpacing,
+      width: max(0, bounds.width - 2 * Self.horizontalInset - Self.attachGutter),
       height: max(0, bounds.height - topInset - Self.bottomSpacing))
+    attachButton.frame = NSRect(
+      x: Self.horizontalInset + 6, y: Self.bottomSpacing + 6, width: 24, height: 24)
     super.layout()
   }
 
