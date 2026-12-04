@@ -6,3 +6,4 @@ DerivedData/
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
 build/
+Mactrix/Config/CloudMetadata.generated.xcconfig

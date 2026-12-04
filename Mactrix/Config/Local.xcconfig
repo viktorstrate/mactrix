@@ -2,3 +2,6 @@
 
 // Sign to Run Locally without an Apple Developer account.
 CODE_SIGN_IDENTITY = -
+
+MARKETING_VERSION = 0.0.0
+MACTRIX_GIT_COMMIT = local

@@ -2,3 +2,8 @@
 
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = G4AMKXM324
+
+MARKETING_VERSION = 0.0.0
+MACTRIX_GIT_COMMIT = local
+
+#include? "CloudMetadata.generated.xcconfig"
