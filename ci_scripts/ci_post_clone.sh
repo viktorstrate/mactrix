@@ -8,7 +8,7 @@ tag="${CI_TAG:-}"
 release_pattern='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 
 if [[ -z "$tag" ]]; then
-  git fetch --tags origin
+  git fetch --unshallow --tags origin
 
   # Only consider releases in this commit's history, ordered by numeric version.
   candidates=$(git tag --merged "$commit" --sort=-version:refname --list 'v*')
