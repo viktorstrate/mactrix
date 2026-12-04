@@ -1,0 +1,4 @@
+// Configurations used for local development. This config is used by default.
+
+// Sign to Run Locally without an Apple Developer account.
+CODE_SIGN_IDENTITY = -

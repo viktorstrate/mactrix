@@ -1,0 +1,4 @@
+// Development configuration used for signed builds
+
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM = G4AMKXM324
