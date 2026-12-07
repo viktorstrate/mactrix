@@ -144,7 +144,8 @@ final class MessageFileContentView: NSView, MessageMediaPreviewContentView {
           filename: fileContent.filename,
           mimeType: fileContent.info?.mimetype ?? "",
           useCache: true,
-          tempDir: NSTemporaryDirectory()
+          tempDir: NSTemporaryDirectory(),
+          progressWatcher: nil
         )
         try Task.checkCancellation()
         let path = try handle.path()

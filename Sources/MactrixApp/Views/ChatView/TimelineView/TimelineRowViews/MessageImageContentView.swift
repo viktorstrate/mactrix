@@ -212,7 +212,8 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
     let url = image.source.url()
     loadTask = Task { [weak self] in
       do {
-        let data = try await client.client.getMediaContent(mediaSource: image.source)
+        let data = try await client.client.getMediaContent(
+          mediaSource: image.source, progressWatcher: nil)
         try Task.checkCancellation()
         let cacheKey = NSString(string: url)
         let decoded: NSImage
@@ -257,7 +258,8 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
           filename: imageContent.filename,
           mimeType: imageContent.info?.mimetype ?? "",
           useCache: true,
-          tempDir: NSTemporaryDirectory()
+          tempDir: NSTemporaryDirectory(),
+          progressWatcher: nil
         )
         try Task.checkCancellation()
         let path = try handle.path()

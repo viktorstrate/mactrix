@@ -91,7 +91,8 @@ struct MessageDownloadAttachment {
     do {
       let handle = try await matrixClient.client.getMediaFile(
         mediaSource: attachment.source, filename: attachment.suggestedFilename,
-        mimeType: attachment.mimeType, useCache: true, tempDir: NSTemporaryDirectory())
+        mimeType: attachment.mimeType, useCache: true, tempDir: NSTemporaryDirectory(),
+        progressWatcher: nil)
       try Task.checkCancellation()
       let writeTask = Task.detached {
         try withExtendedLifetime(handle) {
