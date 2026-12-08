@@ -1,5 +1,6 @@
 import AppKit
 import AsyncAlgorithms
+import Dispatch
 import Foundation
 import MatrixRustSDK
 import OSLog
@@ -168,9 +169,17 @@ public class MatrixClient {
   public static func restoreAll(accountStore: AccountStore) async -> [MatrixClient] {
     let sessions: [UserSession]
     do {
-      try accountStore.migrateLegacyIfNeeded()
-      removeOrphanedStores(accountStore: accountStore)
-      sessions = try accountStore.loadAll()
+      // Legacy Keychain calls can block while macOS waits for user interaction.
+      sessions = try await withCheckedThrowingContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async {
+          continuation.resume(
+            with: Result {
+              try accountStore.migrateLegacyIfNeeded()
+              removeOrphanedStores(accountStore: accountStore)
+              return try accountStore.loadAll()
+            })
+        }
+      }
     } catch {
       Logger.matrixClient.error("Failed to load stored accounts: \(error)")
       return []
@@ -195,7 +204,7 @@ public class MatrixClient {
   }
 
   /// Deletes store directories left behind by abandoned logins.
-  static func removeOrphanedStores(accountStore: AccountStore) {
+  private nonisolated static func removeOrphanedStores(accountStore: AccountStore) {
     do {
       // An unmigrated legacy session's store isn't listed yet, so it must not be swept.
       guard try !accountStore.hasLegacySession() else { return }
@@ -539,8 +548,7 @@ extension MatrixClient: MatrixRustSDK.ClientSessionDelegate {
   public nonisolated func retrieveSessionFromKeychain(userId: String) throws
     -> MatrixRustSDK.Session
   {
-    Logger.matrixClient.debug(
-      "client session delegate: retrieve session from keychain: \(userId, privacy: .sensitive)")
+    Logger.matrixClient.debug("client session delegate: retrieve session from keychain: \(userId, privacy: .sensitive)")
 
     guard let userSession = try accountStore.load(storeID: storeID) else {
       throw MatrixClientRestoreSessionError.sessionNotFound
