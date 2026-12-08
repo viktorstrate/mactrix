@@ -90,11 +90,9 @@ public class MatrixClient {
   /// Where a client's homeserver comes from.
   enum Homeserver {
     /// A server name or URL entered at sign-in. Building the client looks up the homeserver and
-    /// checks that it supports native sliding sync, which takes network requests.
+    /// checks that it supports the unstable MSC4186 sliding-sync endpoint.
     case discover(serverNameOrURL: String)
-    /// The homeserver of a stored session, which already uses native sliding sync. Building the
-    /// client takes no network requests, so restoring at launch doesn't wait for, or need, the
-    /// network.
+    /// A stored session already uses that endpoint, so its client can be built offline.
     case stored(url: String)
   }
 
@@ -117,19 +115,19 @@ public class MatrixClient {
       )
       .threadsEnabled(enabled: true, threadSubscriptions: true)
       .autoEnableCrossSigning(autoEnableCrossSigning: true)
-      .userAgent(userAgent: "Mactrix macOS")
+      .httpSettings(settings: HttpSettings(userAgent: "Mactrix macOS"))
 
     switch homeserver {
     case .discover(let serverNameOrURL):
       return
         builder
         .serverNameOrHomeserverUrl(serverNameOrUrl: serverNameOrURL)
-        .slidingSyncVersionBuilder(versionBuilder: .discoverNative)
+        .slidingSyncVersionBuilder(versionBuilder: .discoverUnstable)
     case .stored(let url):
       return
         builder
         .homeserverUrl(url: url)
-        .slidingSyncVersionBuilder(versionBuilder: .native)
+        .slidingSyncVersionBuilder(versionBuilder: .unstable)
     }
   }
 

@@ -58,7 +58,8 @@ struct MatrixImageView: View {
         }
 
         do {
-          let data = try await matrixClient.client.getMediaContent(mediaSource: mediaSource)
+          let data = try await matrixClient.client.getMediaContent(
+            mediaSource: mediaSource, progressWatcher: nil)
           let contentType = mimeType.flatMap { UTType(mimeType: $0) }
           let nsImage = try await data.toOrientedImage(contentType: contentType)
           try Task.checkCancellation()

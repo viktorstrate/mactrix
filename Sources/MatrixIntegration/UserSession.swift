@@ -30,6 +30,6 @@ struct UserSession: Codable, Equatable {
       deviceId: deviceID,
       homeserverUrl: homeserverURL,
       oauthData: oauthData,
-      slidingSyncVersion: .native)
+      slidingSyncVersion: .unstable)
   }
 }

@@ -35,7 +35,7 @@ func makeUserSession(storeID: String, userID: String = "@alice:example.org", tok
   UserSession(
     session: Session(
       accessToken: token, refreshToken: nil, userId: userID, deviceId: "DEVICE",
-      homeserverUrl: "https://example.org", oauthData: nil, slidingSyncVersion: .native),
+      homeserverUrl: "https://example.org", oauthData: nil, slidingSyncVersion: .unstable),
     storeID: storeID, storePassphrase: "passphrase")
 }
 

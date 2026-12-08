@@ -223,7 +223,8 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
     }
     thumbnailTask = Task { [weak self] in
       do {
-        let data = try await client.client.getMediaContent(mediaSource: source)
+        let data = try await client.client.getMediaContent(
+          mediaSource: source, progressWatcher: nil)
         try Task.checkCancellation()
         let image = try await data.toOrientedImage(contentType: data.computeMimeType())
         try Task.checkCancellation()
@@ -254,7 +255,8 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
           filename: videoContent.filename,
           mimeType: videoContent.info?.mimetype ?? "",
           useCache: true,
-          tempDir: NSTemporaryDirectory()
+          tempDir: NSTemporaryDirectory(),
+          progressWatcher: nil
         )
         try Task.checkCancellation()
         let path = try handle.path()

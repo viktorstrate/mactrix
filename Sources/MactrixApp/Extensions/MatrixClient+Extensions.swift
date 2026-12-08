@@ -121,9 +121,9 @@ extension MatrixClient: MactrixUI.ImageLoader {
       let width = UInt64(size.width)
       let height = UInt64(size.height)
       imageData = try await client.getMediaThumbnail(
-        mediaSource: mediaSource, width: width, height: height)
+        mediaSource: mediaSource, width: width, height: height, animated: false)
     } else {
-      imageData = try await client.getMediaContent(mediaSource: mediaSource)
+      imageData = try await client.getMediaContent(mediaSource: mediaSource, progressWatcher: nil)
     }
 
     do {

@@ -15,7 +15,7 @@ let package = Package(
     .package(path: "Packages/EmojiCatalog"),
     .package(url: "https://github.com/ZhgChgLi/ZMarkupParser.git", from: "1.12.0"),
     .package(
-      url: "https://github.com/matrix-org/matrix-rust-components-swift", from: "26.11.11"
+      url: "https://github.com/matrix-org/matrix-rust-components-swift", exact: "26.12.7"
     ),
     .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.2"),
   ],
