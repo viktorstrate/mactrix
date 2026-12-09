@@ -192,16 +192,18 @@ public final class WindowState {
   }
 
   /// Shows `account`, remembering the current account's selection and restoring the new one's.
-  public func showAccount(_ account: MatrixClient?, knownAccountIDs: Set<String>) {
+  public func showAccount(_ account: MatrixClient?, knownAccountIDs: Set<String>?) {
     showAccount(account?.storeID, knownAccountIDs: knownAccountIDs)
     matrixClient = account
   }
 
   /// Shows `newAccountID`, remembering the current account's selection and restoring the new one's.
   ///
-  /// `knownAccountIDs` lists the accounts that still exist; selections of others are dropped.
-  public func showAccount(_ newAccountID: String?, knownAccountIDs: Set<String>) {
-    accountSelections = accountSelections.filter { knownAccountIDs.contains($0.key) }
+  /// Pass `nil` if the account inventory is incomplete so unavailable accounts keep their selections.
+  public func showAccount(_ newAccountID: String?, knownAccountIDs: Set<String>?) {
+    if let knownAccountIDs {
+      accountSelections = accountSelections.filter { knownAccountIDs.contains($0.key) }
+    }
     guard newAccountID != accountID else { return }
 
     // State saved before multi-account support has no account; it belongs to the first one shown.
@@ -210,7 +212,7 @@ public final class WindowState {
       return
     }
 
-    if let accountID, knownAccountIDs.contains(accountID) {
+    if let accountID, knownAccountIDs?.contains(accountID) != false {
       accountSelections[accountID] = AccountSelection(
         roomId: selectedRoomId, spaceId: selectedSpaceId)
     }

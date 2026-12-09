@@ -185,7 +185,7 @@ public struct MainView: View {
     Task {
       do {
         try await Task.sleep(for: .milliseconds(100))
-        if appState.accounts.isEmpty {
+        if appState.restoration == .restored, appState.accounts.isEmpty {
           NSApp.terminate(nil)
         }
       } catch is CancellationError {

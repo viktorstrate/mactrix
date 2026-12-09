@@ -37,21 +37,37 @@ public struct AccountStore: Sendable {
 
   // MARK: Sessions
 
-  /// Returns all stored sessions in display order. Unreadable items are skipped.
-  func loadAll() throws -> [UserSession] {
-    var sessions: [String: UserSession] = [:]
-    for storeID in try allStoreIDs() {
+  struct SessionInventory: Sendable {
+    let storeIDs: [String]
+    let sessions: [UserSession]
+    let failures: [String: any Error]
+  }
+
+  /// Loads saved sessions in display order, recording individual read failures without stopping.
+  func loadAll(excluding activeStoreIDs: Set<String> = [], canPruneOrder: Bool = true) throws
+    -> SessionInventory
+  {
+    let stored = storedOrder
+    let existing = try allStoreIDs().union(activeStoreIDs)
+    let order = stored.filter { existing.contains($0) } + existing.subtracting(stored).sorted()
+    var sessions: [UserSession] = []
+    var failures: [String: any Error] = [:]
+    for storeID in order where !activeStoreIDs.contains(storeID) {
       do {
-        if let session = try load(storeID: storeID) {
-          sessions[storeID] = session
+        guard let session = try load(storeID: storeID) else {
+          throw AccountStoreError.sessionDisappeared
         }
+        sessions.append(session)
       } catch {
-        Logger.matrixClient.error("Skipping unreadable session \(storeID): \(error)")
+        failures[storeID] = error
+        Logger.matrixClient.error("Could not read stored session \(storeID): \(error)")
       }
     }
 
-    let order = orderedStoreIDs(existing: Set(sessions.keys))
-    return order.compactMap { sessions[$0] }
+    if canPruneOrder, failures.isEmpty, order != stored {
+      defaults.set(order, forKey: DefaultsKey.order)
+    }
+    return SessionInventory(storeIDs: order, sessions: sessions, failures: failures)
   }
 
   /// The store IDs of every stored session, including ones that can't be decoded.
@@ -109,18 +125,6 @@ public struct AccountStore: Sendable {
     defaults.stringArray(forKey: DefaultsKey.order) ?? []
   }
 
-  /// Orders `existing` by the stored order, appending unknown IDs (sorted, for stability), and
-  /// prunes stored IDs that no longer have a session.
-  private func orderedStoreIDs(existing: Set<String>) -> [String] {
-    let stored = storedOrder
-    var order = stored.filter { existing.contains($0) }
-    order += existing.subtracting(order).sorted()
-    if order != stored {
-      defaults.set(order, forKey: DefaultsKey.order)
-    }
-    return order
-  }
-
   // MARK: Migration
 
   /// Moves a session stored by earlier versions under the single `UserSession` key to the
@@ -140,13 +144,7 @@ public struct AccountStore: Sendable {
       return
     }
 
-    let legacySession: UserSession
-    do {
-      legacySession = try JSONDecoder().decode(UserSession.self, from: legacyData)
-    } catch {
-      Logger.matrixClient.error("Legacy session is unreadable, leaving it in place: \(error)")
-      return
-    }
+    let legacySession = try JSONDecoder().decode(UserSession.self, from: legacyData)
 
     Logger.matrixClient.info("Migrating legacy session to store \(legacySession.storeID)")
     try save(legacySession)
@@ -171,6 +169,16 @@ public struct AccountStore: Sendable {
   }
 }
 
-enum AccountStoreError: Error {
+enum AccountStoreError: LocalizedError {
   case migrationVerificationFailed
+  case sessionDisappeared
+
+  var errorDescription: String? {
+    switch self {
+    case .migrationVerificationFailed:
+      String(localized: "Could not verify the migrated account session.")
+    case .sessionDisappeared:
+      String(localized: "A saved session could no longer be found in the Keychain.")
+    }
+  }
 }

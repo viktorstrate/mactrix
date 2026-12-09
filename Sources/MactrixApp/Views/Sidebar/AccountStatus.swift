@@ -132,12 +132,12 @@ struct AccountStatusSection: View {
           HStack(spacing: 6) {
             ProgressView()
               .controlSize(.mini)
-            Text("Requesting verification from your trusted devices...")
+            Text("Requesting verification from your trusted devices…")
           }
         }
       }
     } actions: {
-      Button(windowState.requestedVerification ? "Try again" : "Verify session...") {
+      Button(windowState.requestedVerification ? "Try again" : "Verify session…") {
         Task {
           do {
             try await account.requestDeviceVerification()

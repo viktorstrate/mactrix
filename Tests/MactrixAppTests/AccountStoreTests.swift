@@ -57,7 +57,7 @@ struct AccountStoreTests {
 
   @Test func freshInstallHasNoAccounts() throws {
     try store.migrateLegacyIfNeeded()
-    #expect(try store.loadAll().isEmpty)
+    #expect(try store.loadAll().sessions.isEmpty)
     #expect(store.lastFocusedStoreID == nil)
     #expect(defaults.integer(forKey: AccountStore.DefaultsKey.schemaVersion) == 1)
   }
@@ -68,7 +68,7 @@ struct AccountStoreTests {
 
     try store.migrateLegacyIfNeeded()
 
-    #expect(try store.loadAll() == [legacy])
+    #expect(try store.loadAll().sessions == [legacy])
     #expect(store.lastFocusedStoreID == "A")
     #expect(try keychain.load(forKey: AccountStore.legacySessionKey) == nil)
   }
@@ -80,7 +80,7 @@ struct AccountStoreTests {
     try store.migrateLegacyIfNeeded()
     try store.migrateLegacyIfNeeded()
 
-    #expect(try store.loadAll() == [legacy])
+    #expect(try store.loadAll().sessions == [legacy])
   }
 
   @Test func interruptedMigrationRemovesLegacyWithoutOverwritingNewerSession() throws {
@@ -91,7 +91,7 @@ struct AccountStoreTests {
     // The legacy item survives the first run. The migrated account is still usable.
     try store.migrateLegacyIfNeeded()
     #expect(try keychain.load(forKey: AccountStore.legacySessionKey) != nil)
-    #expect(try store.loadAll() == [legacy])
+    #expect(try store.loadAll().sessions == [legacy])
 
     // The SDK refreshes the token before the next launch.
     let refreshed = makeUserSession(storeID: "A", token: "new")
@@ -100,16 +100,16 @@ struct AccountStoreTests {
     keychain.failingDeletes.withLock { $0.removeAll() }
     try store.migrateLegacyIfNeeded()
 
-    #expect(try store.loadAll() == [refreshed])
+    #expect(try store.loadAll().sessions == [refreshed])
     #expect(try keychain.load(forKey: AccountStore.legacySessionKey) == nil)
   }
 
   @Test func unreadableLegacySessionIsKept() throws {
     try keychain.save(Data("not json".utf8), forKey: AccountStore.legacySessionKey)
 
-    try store.migrateLegacyIfNeeded()
+    #expect(throws: DecodingError.self) { try store.migrateLegacyIfNeeded() }
 
-    #expect(try store.loadAll().isEmpty)
+    #expect(try store.loadAll().sessions.isEmpty)
     #expect(try keychain.load(forKey: AccountStore.legacySessionKey) == Data("not json".utf8))
   }
 
@@ -124,18 +124,18 @@ struct AccountStoreTests {
     #expect(try store.load(storeID: "B") == b)
 
     try store.remove(storeID: "A")
-    #expect(try store.loadAll() == [b])
+    #expect(try store.loadAll().sessions == [b])
   }
 
   @Test func preservesOrderAndPrunesMissingAccounts() throws {
     try store.save(makeUserSession(storeID: "B"))
     try store.save(makeUserSession(storeID: "A"))
     try store.save(makeUserSession(storeID: "C"))
-    #expect(try store.loadAll().map(\.storeID) == ["B", "A", "C"])
+    #expect(try store.loadAll().sessions.map(\.storeID) == ["B", "A", "C"])
 
     // An item removed behind our back is dropped from the order.
     try keychain.delete(forKey: AccountStore.sessionKey(for: "A"))
-    #expect(try store.loadAll().map(\.storeID) == ["B", "C"])
+    #expect(try store.loadAll().sessions.map(\.storeID) == ["B", "C"])
     #expect(defaults.stringArray(forKey: AccountStore.DefaultsKey.order) == ["B", "C"])
   }
 
@@ -149,6 +149,6 @@ struct AccountStoreTests {
   @Test func skipsUnreadableSessions() throws {
     try store.save(makeUserSession(storeID: "A"))
     try keychain.save(Data("garbage".utf8), forKey: AccountStore.sessionKey(for: "B"))
-    #expect(try store.loadAll().map(\.storeID) == ["A"])
+    #expect(try store.loadAll().sessions.map(\.storeID) == ["A"])
   }
 }

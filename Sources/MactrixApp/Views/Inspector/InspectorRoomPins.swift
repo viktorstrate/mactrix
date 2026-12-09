@@ -22,7 +22,7 @@ struct RoomPinRow: View {
         Text(event.content.userInterfaceText)
       }
     } else {
-      Text("Loading message...")
+      Text("Loading message…")
         .foregroundStyle(.secondary)
     }
   }
