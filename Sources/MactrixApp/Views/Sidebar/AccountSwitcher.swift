@@ -175,8 +175,7 @@ struct AccountSwitcher: View {
     VStack(alignment: .leading, spacing: 2) {
       if let active = windowState.matrixClient, active.hasStatus {
         AccountStatusSection(account: active) { isPresented = false }
-        Divider()
-          .padding(.vertical, 4)
+        Divider().padding(.vertical, 4)
       }
 
       ForEach(appState.accounts, id: \.storeID) { account in
@@ -186,8 +185,9 @@ struct AccountSwitcher: View {
         }
       }
 
-      Divider()
-        .padding(.vertical, 4)
+      if !appState.accounts.isEmpty {
+        Divider().padding(.vertical, 4)
+      }
 
       PopoverActionRow(title: String(localized: "Add Account…"), systemImage: "plus") {
         isPresented = false
