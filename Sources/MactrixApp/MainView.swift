@@ -59,6 +59,10 @@ public struct MainView: View {
     }
   }
 
+  private var isSignedOut: Bool {
+    appState.restoration == .restored && appState.accounts.isEmpty
+  }
+
   var verificationSheetPresented: Binding<Bool> {
     Binding(
       get: { windowState.matrixClient?.sessionVerificationData != nil },
@@ -83,7 +87,19 @@ public struct MainView: View {
 
     NavigationSplitView(
       sidebar: { SidebarView() },
-      detail: { details }
+      detail: {
+        if isSignedOut {
+          ContentUnavailableView {
+            Label("No Account", systemImage: "person.crop.circle")
+          } description: {
+            Text("Sign in to a Matrix account to get started.")
+          } actions: {
+            Button("Sign In…") { windowState.loginSheet = .firstAccount }
+          }
+        } else {
+          details
+        }
+      }
     )
     .inspector(
       isPresented: $windowState.inspectorVisible,
@@ -110,7 +126,7 @@ public struct MainView: View {
         })
     }
     .task { await attemptLoadUserSession() }
-    .sheet(item: $windowState.loginSheet, onDismiss: onLoginModalDismiss) { request in
+    .sheet(item: $windowState.loginSheet) { request in
       WelcomeSheetView(request: request)
         .environment(windowState)
     }
@@ -153,7 +169,7 @@ public struct MainView: View {
     .onChange(of: ObjectIdentifier(windowState), initial: true) {
       appState.register(windowState)
     }
-    .onChange(of: appState.restoration == .restored && appState.accounts.isEmpty, initial: true) {
+    .onChange(of: isSignedOut, initial: true) {
       _, signedOut in
       guard signedOut else { return }
       Logger.viewCycle.info("No signed in accounts, present welcome sheet")
@@ -181,18 +197,4 @@ public struct MainView: View {
     await appState.restoreAccounts()
   }
 
-  func onLoginModalDismiss() {
-    Task {
-      do {
-        try await Task.sleep(for: .milliseconds(100))
-        if appState.accounts.isEmpty {
-          NSApp.terminate(nil)
-        }
-      } catch is CancellationError {
-        // ignore
-      } catch {
-        Logger.matrixClient.error("Failed in onLoginModalDismiss: \(error)")
-      }
-    }
-  }
 }

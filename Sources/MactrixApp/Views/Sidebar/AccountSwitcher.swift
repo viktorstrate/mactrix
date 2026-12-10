@@ -76,6 +76,9 @@ struct AccountSwitcher: View {
           Text("Loading…")
             .font(.body.weight(.semibold))
             .foregroundStyle(.secondary)
+        } else if case .failed = appState.restoration {
+          Text("Accounts Unavailable")
+            .font(.body.weight(.semibold))
         } else {
           Text("No Account")
             .font(.body.weight(.semibold))
@@ -149,7 +152,9 @@ struct AccountSwitcher: View {
 
   private var accessibilityLabel: String {
     guard let active = windowState.matrixClient else {
-      return isLoading ? String(localized: "Loading…") : String(localized: "Switch account")
+      if isLoading { return String(localized: "Loading…") }
+      if case .failed = appState.restoration { return String(localized: "Accounts Unavailable") }
+      return String(localized: "Switch account")
     }
     var label = String(localized: "Switch account, current: \(active.accountMenuTitle)")
     if active.syncState != .running {
@@ -170,8 +175,7 @@ struct AccountSwitcher: View {
     VStack(alignment: .leading, spacing: 2) {
       if let active = windowState.matrixClient, active.hasStatus {
         AccountStatusSection(account: active) { isPresented = false }
-        Divider()
-          .padding(.vertical, 4)
+        Divider().padding(.vertical, 4)
       }
 
       ForEach(appState.accounts, id: \.storeID) { account in
@@ -181,13 +185,15 @@ struct AccountSwitcher: View {
         }
       }
 
-      Divider()
-        .padding(.vertical, 4)
+      if !appState.accounts.isEmpty {
+        Divider().padding(.vertical, 4)
+      }
 
       PopoverActionRow(title: String(localized: "Add Account…"), systemImage: "plus") {
         isPresented = false
         windowState.loginSheet = .addAccount
       }
+      .disabled(appState.restoration == .pending)
 
       if let active = windowState.matrixClient {
         PopoverActionRow(

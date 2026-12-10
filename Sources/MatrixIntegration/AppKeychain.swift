@@ -1,8 +1,18 @@
 import Foundation
 import Security
 
-enum KeychainError: Error {
+enum KeychainError: LocalizedError {
   case unexpectedStatus(OSStatus)
+
+  var errorDescription: String? {
+    switch self {
+    case .unexpectedStatus(let status):
+      let message =
+        (SecCopyErrorMessageString(status, nil) as String?)
+        ?? String(localized: "Unknown Keychain error")
+      return String(localized: "Could not access the Keychain: \(message) (OSStatus \(status)).")
+    }
+  }
 }
 
 /// Key-value storage for secrets. Abstracted so account storage can be tested without the system keychain.
@@ -15,17 +25,25 @@ protocol KeychainStore: Sendable {
 
 struct AppKeychain: KeychainStore {
   private let service: String
+  private let useDataProtectionKeychain: Bool
 
-  init(service: String = Bundle.main.bundleIdentifier!) {
+  init(
+    service: String = Bundle.main.bundleIdentifier!,
+    useDataProtectionKeychain: Bool = AppKeychain.defaultUsesDataProtectionKeychain
+  ) {
     self.service = service
+    self.useDataProtectionKeychain = useDataProtectionKeychain
   }
 
+  static let defaultUsesDataProtectionKeychain =
+    (Bundle.main.object(forInfoDictionaryKey: "MactrixUseDataProtectionKeychain") as? String)
+    == "YES"
+
   private var baseQuery: [CFString: Any] {
-    [
+    return [
       kSecClass: kSecClassGenericPassword,
       kSecAttrService: service,
-      /// change to true for Data Protection keychain mode
-      kSecUseDataProtectionKeychain: false,
+      kSecUseDataProtectionKeychain: useDataProtectionKeychain,
     ]
   }
 

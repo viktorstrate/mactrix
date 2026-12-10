@@ -4,45 +4,25 @@ import Testing
 @testable import MatrixIntegration
 
 struct StoreDirectoriesTests {
-  let root: URL
-  let fileManager = FileManager.default
+  @Test func removesOnlyTheRequestedStoresAndToleratesMissingDirectories() throws {
+    let fileManager = FileManager.default
+    let root = fileManager.temporaryDirectory.appending(
+      component: "StoreDirectoriesTests-\(UUID())")
+    try fileManager.createDirectory(at: root, withIntermediateDirectories: false)
+    defer { try? fileManager.removeItem(at: root) }
 
-  init() throws {
-    root = fileManager.temporaryDirectory.appending(component: "StoreDirectoriesTests-\(UUID())")
-    try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
-  }
+    let data = root.appending(component: "data")
+    let caches = root.appending(component: "caches")
+    let other = root.appending(component: "other")
+    for directory in [data, caches, other] {
+      try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
+    }
 
-  func makeDirectory(_ name: String, createdAt date: Date) throws -> URL {
-    let url = root.appending(component: name)
-    try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
-    try fileManager.setAttributes([.creationDate: date], ofItemAtPath: url.path)
-    return url
-  }
+    try StoreDirectories.remove(data: data, caches: caches)
+    try StoreDirectories.remove(data: data, caches: caches)
 
-  @Test func removesOnlyOldUnreferencedStores() throws {
-    let old = Date.now.addingTimeInterval(-3600)
-    let kept = UUID().uuidString
-    let orphan = UUID().uuidString
-    let inProgress = UUID().uuidString
-
-    let keptURL = try makeDirectory(kept, createdAt: old)
-    let orphanURL = try makeDirectory(orphan, createdAt: old)
-    let inProgressURL = try makeDirectory(inProgress, createdAt: .now)
-    let unrelatedURL = try makeDirectory("not-a-store", createdAt: old)
-
-    let removed = StoreDirectories.removeOrphans(
-      in: [root], keeping: [kept], createdBefore: Date.now.addingTimeInterval(-600))
-
-    #expect(removed.map(\.lastPathComponent) == [orphan])
-    #expect(fileManager.fileExists(atPath: keptURL.path))
-    #expect(!fileManager.fileExists(atPath: orphanURL.path))
-    #expect(fileManager.fileExists(atPath: inProgressURL.path))
-    #expect(fileManager.fileExists(atPath: unrelatedURL.path))
-  }
-
-  @Test func missingRootIsIgnored() {
-    let removed = StoreDirectories.removeOrphans(
-      in: [root.appending(component: "missing")], keeping: [], createdBefore: .now)
-    #expect(removed.isEmpty)
+    #expect(!fileManager.fileExists(atPath: data.path))
+    #expect(!fileManager.fileExists(atPath: caches.path))
+    #expect(fileManager.fileExists(atPath: other.path))
   }
 }

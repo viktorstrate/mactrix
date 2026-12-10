@@ -98,9 +98,12 @@ struct SidebarView: View {
   }
 
   private var statusContent: some View {
-    AccountSwitcher()
-      .frame(maxWidth: .infinity)
-      .padding(6)
+    VStack(alignment: .leading, spacing: 6) {
+      RestorationStatusNotification()
+      AccountSwitcher()
+    }
+    .frame(maxWidth: .infinity)
+    .padding(6)
   }
 
   /// The room name, or the linked contact's name for direct chats.
@@ -172,6 +175,48 @@ struct SidebarView: View {
     .navigationSplitViewColumnWidth(min: 230, ideal: 300, max: nil)
     .toolbar {
       AppCommands.createRoomButton(windowState: windowState)
+    }
+  }
+}
+
+struct RestorationStatusNotification: View {
+  @Environment(AppState.self) private var appState
+
+  var body: some View {
+    if case .failed(let message) = appState.restoration {
+      VStack(alignment: .leading, spacing: 4) {
+        Label {
+          if appState.accounts.isEmpty {
+            Text("Couldn’t restore saved accounts")
+          } else {
+            Text("Some accounts couldn’t be restored")
+          }
+        } icon: {
+          Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+        }
+        .fontWeight(.semibold)
+        .lineLimit(2)
+
+        Text(message)
+          .foregroundStyle(.secondary)
+          .lineLimit(3)
+          .help(message)
+        Button("Retry") {
+          Task { await appState.retryAccountRestore() }
+        }
+        .controlSize(.small)
+      }
+      .font(.callout)
+      .padding(6)
+      Divider()
+    } else if appState.restoration == .pending {
+      ProgressView("Restoring accounts…")
+        .controlSize(.small)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(6)
+      Divider()
     }
   }
 }

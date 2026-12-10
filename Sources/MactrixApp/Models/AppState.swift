@@ -12,8 +12,8 @@ import Observation
 public final class AppState {
   public enum Restoration: Equatable {
     case pending
-    /// Stored accounts have been restored.
     case restored
+    case failed(String)
   }
 
   public enum AccountError: LocalizedError {
@@ -33,7 +33,7 @@ public final class AppState {
   }
   /// The account of the most recently focused window, which new windows open on.
   public private(set) var lastFocusedAccountID: String?
-  private var hasRestored = false
+  public private(set) var restoration: Restoration = .pending
   /// Open windows, most recently focused first.
   private var windows: [WeakWindowState] = []
 
@@ -73,37 +73,64 @@ public final class AppState {
     }
   }
 
-  public var restoration: Restoration {
-    hasRestored ? .restored : .pending
-  }
-
-  /// Restores stored accounts and starts syncing them. Runs once; later calls wait for the first.
+  /// Restores stored accounts and starts syncing them. Multiple windows share the same attempt.
   public func restoreAccounts() async {
     if let restoreTask {
       await restoreTask.value
       return
     }
-    let task = Task { await performRestore() }
+    guard restoration == .pending else { return }
+    let task = Task {
+      await performRestore()
+      restoreTask = nil
+    }
     restoreTask = task
     await task.value
   }
 
+  func retryAccountRestore() async {
+    guard case .failed = restoration else { return }
+    restoration = .pending
+    await restoreAccounts()
+  }
+
   private func performRestore() async {
-    let clients = await MatrixClient.restoreAll(accountStore: accountStore)
-    accounts = clients
-    setLastFocusedAccount(accountStore.lastFocusedStoreID)
-    hasRestored = true
+    let result = await MatrixClient.restoreAll(
+      accountStore: accountStore, excluding: Set(accounts.map(\.storeID)))
+    let order = result.storeOrder
+    accounts = (accounts + result.clients).sorted {
+      (order.firstIndex(of: $0.storeID) ?? order.count)
+        < (order.firstIndex(of: $1.storeID) ?? order.count)
+    }
+    let message = Self.restoreErrorMessage(result)
+    restoration = message.map(Restoration.failed) ?? .restored
+    setLastFocusedAccount(accountStore.lastFocusedStoreID, persist: message == nil)
     for window in openWindows {
       attach(window)
     }
-    for client in clients {
+    for client in result.clients {
       startSync(client)
     }
-    networkMonitor = NetworkMonitor(
-      onConditionsChange: { [weak self] conditions in
-        self?.networkConditions = conditions
-      },
-      onReconnect: { [weak self] in self?.reconnectAccounts() })
+    if networkMonitor == nil {
+      networkMonitor = NetworkMonitor(
+        onConditionsChange: { [weak self] conditions in
+          self?.networkConditions = conditions
+        },
+        onReconnect: { [weak self] in self?.reconnectAccounts() })
+    }
+  }
+
+  private static func restoreErrorMessage(_ result: MatrixClient.RestoreResult) -> String? {
+    if let error = result.inventoryError {
+      return String(localized: "Could not list saved accounts: \(error.localizedDescription)")
+    }
+    if let error = result.migrationError {
+      return String(localized: "Could not restore a legacy account: \(error.localizedDescription)")
+    }
+    if let error = result.storeOrder.lazy.compactMap({ result.accountErrors[$0] }).first {
+      return error.localizedDescription
+    }
+    return nil
   }
 
   /// Restarts every account's sync, so accounts that went offline reconnect now that the network
@@ -126,7 +153,9 @@ public final class AppState {
         let replacedWindows = openWindows.filter { $0.accountID == existing.storeID }
         await discard(existing)
         accounts.insert(client, at: min(index, accounts.count))
-        accountStore.setOrder(accounts.map(\.storeID))
+        if restoration == .restored {
+          accountStore.setOrder(accounts.map(\.storeID))
+        }
         for window in replacedWindows {
           show(client, in: window)
         }
@@ -145,7 +174,7 @@ public final class AppState {
 
   /// Shows `account` in `windowState`.
   public func show(_ account: MatrixClient, in windowState: WindowState) {
-    windowState.showAccount(account, knownAccountIDs: Set(accounts.map(\.storeID)))
+    windowState.showAccount(account, knownAccountIDs: knownAccountIDs)
     if windowState === openWindows.first {
       setLastFocusedAccount(account.storeID)
     }
@@ -176,7 +205,7 @@ public final class AppState {
   public func register(_ windowState: WindowState) {
     windows.removeAll { $0.value == nil || $0.value === windowState }
     windows.append(WeakWindowState(windowState))
-    if hasRestored {
+    if restoration != .pending {
       attach(windowState)
     }
   }
@@ -190,8 +219,8 @@ public final class AppState {
   public func focus(_ windowState: WindowState) {
     windows.removeAll { $0.value == nil || $0.value === windowState }
     windows.insert(WeakWindowState(windowState), at: 0)
-    if let accountID = windowState.accountID {
-      setLastFocusedAccount(accountID)
+    if let account = windowState.matrixClient, accounts.contains(where: { $0 === account }) {
+      setLastFocusedAccount(account.storeID)
     }
   }
 
@@ -212,7 +241,7 @@ public final class AppState {
     guard account !== windowState.matrixClient || account?.storeID != windowState.accountID else {
       return
     }
-    windowState.showAccount(account, knownAccountIDs: Set(accounts.map(\.storeID)))
+    windowState.showAccount(account, knownAccountIDs: knownAccountIDs)
   }
 
   /// The window that handles `accountID`'s verification requests: the most recently focused
@@ -239,12 +268,18 @@ public final class AppState {
       .first { accountIDs.contains($0) } ?? accountIDs.first
   }
 
-  private func setLastFocusedAccount(_ storeID: String?) {
+  private var knownAccountIDs: Set<String>? {
+    restoration == .restored ? Set(accounts.map(\.storeID)) : nil
+  }
+
+  private func setLastFocusedAccount(_ storeID: String?, persist: Bool = true) {
     let storeID =
       storeID.flatMap { id in accounts.contains { $0.storeID == id } ? id : nil }
       ?? accounts.first?.storeID
     lastFocusedAccountID = storeID
-    accountStore.lastFocusedStoreID = storeID
+    if persist {
+      accountStore.lastFocusedStoreID = storeID
+    }
     // Banners for the focused window's account would duplicate what is on screen.
     notificationRouter.activeAccountID = storeID
   }
@@ -265,19 +300,21 @@ public final class AppState {
   public func showNotificationTarget() {
     // A click that launched the app arrives before accounts are restored or a window opens;
     // handle it afterwards.
-    guard hasRestored, let target = notificationRouter.pendingTarget,
+    guard restoration != .pending, let target = notificationRouter.pendingTarget,
       let windowState = Self.window(forAccountID: target.accountID, in: openWindows)
     else { return }
-    notificationRouter.pendingTarget = nil
-
     if let accountID = target.accountID {
       guard let account = accounts.first(where: { $0.storeID == accountID }) else {
-        Logger.viewCycle.info("Ignoring notification from a removed account")
+        if restoration == .restored {
+          notificationRouter.pendingTarget = nil
+          Logger.viewCycle.info("Ignoring notification from a removed account")
+        }
         return
       }
       // Switch the window now so the room below isn't treated as the previous account's.
       show(account, in: windowState)
     }
+    notificationRouter.pendingTarget = nil
     windowState.selectedRoomId = target.roomId
     windowState.bringToFront()
   }

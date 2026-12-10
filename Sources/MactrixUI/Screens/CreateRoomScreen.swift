@@ -102,7 +102,7 @@ public struct CreateRoomScreen: View {
         HStack(spacing: 0) {
           ProgressView()
             .scaleEffect(0.5)
-          Text("Creating room...")
+          Text("Creating room…")
             .foregroundStyle(.secondary)
         }
         .opacity(submitting ? 1 : 0)

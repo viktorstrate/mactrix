@@ -56,7 +56,7 @@ public struct AppCommands: Commands {
       Button("Add Account…") {
         windowState?.loginSheet = .addAccount
       }
-      .disabled(windowState == nil)
+      .disabled(windowState == nil || appState.restoration == .pending)
     }
   }
 

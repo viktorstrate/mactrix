@@ -19,6 +19,9 @@
 		34DB0A2B2ED8C8FA009C6684 /* Exceptions for "Mactrix" folder in "Mactrix" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Config/CloudMetadata.generated.xcconfig,
+				Config/Deployment.xcconfig,
+				Config/Local.xcconfig,
 				Info.plist,
 			);
 			target = 343858412EB394590010922A /* Mactrix */;
@@ -449,6 +452,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				AUTOMATION_APPLE_EVENTS = NO;
+				CODE_SIGN_ENTITLEMENTS = Mactrix/Deployment.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;

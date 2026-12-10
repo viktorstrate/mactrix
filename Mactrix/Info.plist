@@ -35,5 +35,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>MactrixUseDataProtectionKeychain</key>
+	<string>$(MACTRIX_USE_DATA_PROTECTION_KEYCHAIN)</string>
 </dict>
 </plist>

@@ -1,5 +1,6 @@
 import AppKit
 import AsyncAlgorithms
+import Dispatch
 import Foundation
 import MatrixRustSDK
 import OSLog
@@ -164,48 +165,80 @@ public class MatrixClient {
       loginDetails: details)
   }
 
-  /// Restores every stored account. Accounts that fail to restore are skipped and logged.
-  public static func restoreAll(accountStore: AccountStore) async -> [MatrixClient] {
-    let sessions: [UserSession]
-    do {
-      try accountStore.migrateLegacyIfNeeded()
-      removeOrphanedStores(accountStore: accountStore)
-      sessions = try accountStore.loadAll()
-    } catch {
-      Logger.matrixClient.error("Failed to load stored accounts: \(error)")
-      return []
+  public struct RestoreResult {
+    public fileprivate(set) var clients: [MatrixClient] = []
+    public fileprivate(set) var storeOrder: [String] = []
+    public fileprivate(set) var inventoryError: (any Error)?
+    public fileprivate(set) var migrationError: (any Error)?
+    public fileprivate(set) var accountErrors: [String: any Error] = [:]
+  }
+
+  public static func restoreAll(
+    accountStore: AccountStore, excluding activeStoreIDs: Set<String>
+  ) async -> RestoreResult {
+    // Legacy Keychain calls can block while macOS waits for user interaction.
+    let (inventory, migrationError) =
+      await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async {
+          let usesDataProtection = AppKeychain.defaultUsesDataProtectionKeychain
+          let migration = Result {
+            if usesDataProtection {
+              try DataProtectionKeychainMigration.runIfNeeded()
+            } else {
+              try accountStore.migrateLegacyIfNeeded()
+            }
+          }
+          let migrationError: (any Error)?
+          switch migration {
+          case .success:
+            migrationError = nil
+          case .failure(let error):
+            Logger.matrixClient.error("Failed to migrate saved accounts: \(error)")
+            migrationError = error
+            // Don't expose sessions that could still have a legacy copy pending deletion.
+            if usesDataProtection {
+              continuation.resume(returning: (nil, error))
+              return
+            }
+          }
+          let inventory = Result {
+            try accountStore.loadAll(
+              excluding: activeStoreIDs, canPruneOrder: migrationError == nil)
+          }
+          continuation.resume(returning: (inventory, migrationError))
+        }
+      } as (Result<AccountStore.SessionInventory, any Error>?, (any Error)?)
+
+    var result = RestoreResult(migrationError: migrationError)
+    guard let inventory else { return result }
+    let loaded: AccountStore.SessionInventory
+    switch inventory {
+    case .success(let value):
+      loaded = value
+    case .failure(let error):
+      Logger.matrixClient.error("Failed to list stored accounts: \(error)")
+      result.inventoryError = error
+      return result
     }
+    result.storeOrder = loaded.storeIDs
+    result.accountErrors = loaded.failures
 
     // Start every restore before awaiting any, so launch waits for the slowest account rather
     // than all of them in turn. Awaiting in order keeps the stored account order.
-    let restores = sessions.map { session in
+    let restores = loaded.sessions.map { session in
       Task { @MainActor in
         try await MatrixClient(userSession: session, accountStore: accountStore)
       }
     }
-    var clients: [MatrixClient] = []
-    for (session, restore) in zip(sessions, restores) {
+    for (session, restore) in zip(loaded.sessions, restores) {
       do {
-        clients.append(try await restore.value)
+        result.clients.append(try await restore.value)
       } catch {
+        result.accountErrors[session.storeID] = error
         Logger.matrixClient.error("Failed to restore store \(session.storeID): \(error)")
       }
     }
-    return clients
-  }
-
-  /// Deletes store directories left behind by abandoned logins.
-  static func removeOrphanedStores(accountStore: AccountStore) {
-    do {
-      // An unmigrated legacy session's store isn't listed yet, so it must not be swept.
-      guard try !accountStore.hasLegacySession() else { return }
-      StoreDirectories.removeOrphans(
-        in: [StoreDirectories.dataRoot, StoreDirectories.cachesRoot],
-        keeping: try accountStore.allStoreIDs(),
-        createdBefore: Date.now.addingTimeInterval(-10 * 60))
-    } catch {
-      Logger.matrixClient.error("Skipping orphaned store cleanup: \(error)")
-    }
+    return result
   }
 
   public func reset() async throws {
@@ -219,9 +252,9 @@ public class MatrixClient {
     await syncService?.stop()
     Logger.matrixClient.debug("matrix client sign out, store \(self.storeID)")
     try? await client.logout()
-    try? FileManager.default.removeItem(at: StoreDirectories.data(for: storeID))
-    try? FileManager.default.removeItem(at: StoreDirectories.caches(for: storeID))
     try accountStore.remove(storeID: storeID)
+    try StoreDirectories.remove(
+      data: StoreDirectories.data(for: storeID), caches: StoreDirectories.caches(for: storeID))
     Logger.matrixClient.debug("matrix client sign out complete, store \(self.storeID)")
   }
 
@@ -539,8 +572,7 @@ extension MatrixClient: MatrixRustSDK.ClientSessionDelegate {
   public nonisolated func retrieveSessionFromKeychain(userId: String) throws
     -> MatrixRustSDK.Session
   {
-    Logger.matrixClient.debug(
-      "client session delegate: retrieve session from keychain: \(userId, privacy: .sensitive)")
+    Logger.matrixClient.debug("client session delegate: retrieve session from keychain: \(userId, privacy: .sensitive)")
 
     guard let userSession = try accountStore.load(storeID: storeID) else {
       throw MatrixClientRestoreSessionError.sessionNotFound
