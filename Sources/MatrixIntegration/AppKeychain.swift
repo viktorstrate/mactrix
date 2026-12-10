@@ -25,12 +25,17 @@ protocol KeychainStore: Sendable {
 
 struct AppKeychain: KeychainStore {
   private let service: String
+  private let useDataProtectionKeychain: Bool
 
-  init(service: String = Bundle.main.bundleIdentifier!) {
+  init(
+    service: String = Bundle.main.bundleIdentifier!,
+    useDataProtectionKeychain: Bool = AppKeychain.defaultUsesDataProtectionKeychain
+  ) {
     self.service = service
+    self.useDataProtectionKeychain = useDataProtectionKeychain
   }
 
-  private static let useDataProtectionKeychain =
+  static let defaultUsesDataProtectionKeychain =
     (Bundle.main.object(forInfoDictionaryKey: "MactrixUseDataProtectionKeychain") as? String)
     == "YES"
 
@@ -38,7 +43,7 @@ struct AppKeychain: KeychainStore {
     return [
       kSecClass: kSecClassGenericPassword,
       kSecAttrService: service,
-      kSecUseDataProtectionKeychain: Self.useDataProtectionKeychain,
+      kSecUseDataProtectionKeychain: useDataProtectionKeychain,
     ]
   }
 

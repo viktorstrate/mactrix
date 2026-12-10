@@ -180,27 +180,37 @@ public class MatrixClient {
     let (inventory, migrationError) =
       await withCheckedContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async {
-          let migration = Result { try accountStore.migrateLegacyIfNeeded() }
+          let usesDataProtection = AppKeychain.defaultUsesDataProtectionKeychain
+          let migration = Result {
+            if usesDataProtection {
+              try DataProtectionKeychainMigration.runIfNeeded()
+            } else {
+              try accountStore.migrateLegacyIfNeeded()
+            }
+          }
           let migrationError: (any Error)?
           switch migration {
           case .success:
             migrationError = nil
           case .failure(let error):
-            Logger.matrixClient.error("Failed to migrate the legacy session: \(error)")
+            Logger.matrixClient.error("Failed to migrate saved accounts: \(error)")
             migrationError = error
+            // Don't expose sessions that could still have a legacy copy pending deletion.
+            if usesDataProtection {
+              continuation.resume(returning: (nil, error))
+              return
+            }
           }
           let inventory = Result {
             try accountStore.loadAll(
               excluding: activeStoreIDs, canPruneOrder: migrationError == nil)
           }
-          if case .success(let loaded) = inventory, migrationError == nil, loaded.failures.isEmpty {
-            removeOrphanedStores(accountStore: accountStore, keeping: Set(loaded.storeIDs))
-          }
           continuation.resume(returning: (inventory, migrationError))
         }
-      } as (Result<AccountStore.SessionInventory, any Error>, (any Error)?)
+      } as (Result<AccountStore.SessionInventory, any Error>?, (any Error)?)
 
     var result = RestoreResult(migrationError: migrationError)
+    guard let inventory else { return result }
     let loaded: AccountStore.SessionInventory
     switch inventory {
     case .success(let value):
@@ -231,22 +241,6 @@ public class MatrixClient {
     return result
   }
 
-  /// Deletes store directories left behind by abandoned logins.
-  private nonisolated static func removeOrphanedStores(
-    accountStore: AccountStore, keeping storeIDs: Set<String>
-  ) {
-    do {
-      // An unmigrated legacy session's store isn't listed yet, so it must not be swept.
-      guard try !accountStore.hasLegacySession() else { return }
-      StoreDirectories.removeOrphans(
-        in: [StoreDirectories.dataRoot, StoreDirectories.cachesRoot],
-        keeping: storeIDs,
-        createdBefore: Date.now.addingTimeInterval(-10 * 60))
-    } catch {
-      Logger.matrixClient.error("Skipping orphaned store cleanup: \(error)")
-    }
-  }
-
   public func reset() async throws {
     recentReactions.invalidate()
     isResettingSession = true
@@ -258,9 +252,9 @@ public class MatrixClient {
     await syncService?.stop()
     Logger.matrixClient.debug("matrix client sign out, store \(self.storeID)")
     try? await client.logout()
-    try? FileManager.default.removeItem(at: StoreDirectories.data(for: storeID))
-    try? FileManager.default.removeItem(at: StoreDirectories.caches(for: storeID))
     try accountStore.remove(storeID: storeID)
+    try StoreDirectories.remove(
+      data: StoreDirectories.data(for: storeID), caches: StoreDirectories.caches(for: storeID))
     Logger.matrixClient.debug("matrix client sign out complete, store \(self.storeID)")
   }
 

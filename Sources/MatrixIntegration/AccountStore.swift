@@ -77,11 +77,6 @@ public struct AccountStore: Sendable {
         .map { String($0.dropFirst(Self.sessionKeyPrefix.count)) })
   }
 
-  /// Whether a session from before per-account storage is still present.
-  func hasLegacySession() throws -> Bool {
-    try keychain.load(forKey: Self.legacySessionKey) != nil
-  }
-
   func load(storeID: String) throws -> UserSession? {
     guard let data = try keychain.load(forKey: Self.sessionKey(for: storeID)) else { return nil }
     return try JSONDecoder().decode(UserSession.self, from: data)
@@ -132,10 +127,10 @@ public struct AccountStore: Sendable {
   ///
   /// Safe to run on every launch and to interrupt at any point: the new item is written and
   /// verified before the legacy item is removed, and an unreadable legacy item is never removed.
-  func migrateLegacyIfNeeded() throws {
+  func migrateLegacyIfNeeded(requiringLegacyDeletion: Bool = false) throws {
     if defaults.integer(forKey: DefaultsKey.schemaVersion) >= Self.currentSchemaVersion {
       // A previous migration may have been interrupted before removing the legacy item.
-      removeLegacySession()
+      try removeLegacySession(required: requiringLegacyDeletion)
       return
     }
 
@@ -155,15 +150,15 @@ public struct AccountStore: Sendable {
       lastFocusedStoreID = legacySession.storeID
     }
     defaults.set(Self.currentSchemaVersion, forKey: DefaultsKey.schemaVersion)
-    removeLegacySession()
+    try removeLegacySession(required: requiringLegacyDeletion)
   }
 
-  /// The session is already migrated at this point, so failing to remove the old copy must not
-  /// fail the migration; it is retried on the next launch.
-  private func removeLegacySession() {
+  private func removeLegacySession(required: Bool) throws {
     do {
       try keychain.delete(forKey: Self.legacySessionKey)
     } catch {
+      // The session is already usable, but moving to a different keychain requires cleanup first.
+      if required { throw error }
       Logger.matrixClient.error("Failed to remove legacy session, will retry: \(error)")
     }
   }
