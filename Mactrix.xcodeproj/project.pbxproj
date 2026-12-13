@@ -78,6 +78,7 @@
 				3438583E2EB394590010922A /* Sources */,
 				3438583F2EB394590010922A /* Frameworks */,
 				343858402EB394590010922A /* Resources */,
+				34B0A1C52F1D000000C0FFEE /* Embed Build Metadata */,
 			);
 			buildRules = (
 			);
@@ -143,6 +144,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		34B0A1C52F1D000000C0FFEE /* Embed Build Metadata */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Embed Build Metadata";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/embed-build-metadata.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3438583E2EB394590010922A /* Sources */ = {

@@ -4,6 +4,8 @@
 <dict>
 	<key>MactrixGitCommit</key>
 	<string>$(MACTRIX_GIT_COMMIT)</string>
+	<key>MactrixBuildConfiguration</key>
+	<string>$(CONFIGURATION)</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
