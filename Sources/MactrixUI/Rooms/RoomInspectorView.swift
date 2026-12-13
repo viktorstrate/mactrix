@@ -22,18 +22,24 @@ public struct RoomInspectorView<Room: MatrixProtocols.Room, RoomMember: MatrixPr
   let roomInfo: RoomInfo?
   let imageLoader: ImageLoader?
   let onSelectUser: (RoomMember) -> Void
+  let defaultNotificationMode: MatrixProtocols.RoomNotificationMode?
+  let changeNotifications: ((RoomNotificationAction) async throws -> Void)?
 
   @Binding var inspectorVisible: Bool
 
   public init(
     room: Room, members: [RoomMember], roomInfo: RoomInfo?, imageLoader: ImageLoader?,
-    onSelectUser: @escaping (RoomMember) -> Void, inspectorVisible: Binding<Bool>
+    onSelectUser: @escaping (RoomMember) -> Void, inspectorVisible: Binding<Bool>,
+    defaultNotificationMode: MatrixProtocols.RoomNotificationMode? = nil,
+    changeNotifications: ((RoomNotificationAction) async throws -> Void)? = nil
   ) {
     self.room = room
     self.members = members
     self.imageLoader = imageLoader
     self.roomInfo = roomInfo
     self.onSelectUser = onSelectUser
+    self.defaultNotificationMode = defaultNotificationMode
+    self.changeNotifications = changeNotifications
     _inspectorVisible = inspectorVisible
   }
 
@@ -119,6 +125,25 @@ public struct RoomInspectorView<Room: MatrixProtocols.Room, RoomMember: MatrixPr
     List {
       header
 
+      if let roomInfo, let changeNotifications {
+        Section("Notifications") {
+          RoomNotificationPicker(
+            selection: RoomNotificationChoice(
+              userDefinedMode: roomInfo.userDefinedNotificationMode),
+            defaultMode: defaultNotificationMode
+          ) { action in
+            Task {
+              do {
+                try await changeNotifications(action)
+              } catch {
+                Logger.viewCycle.error("failed to change room notifications: \(error)")
+              }
+            }
+          }
+          .labelsHidden()
+        }
+      }
+
       userSection(title: "Admins", allMembers: members, withRole: .administrator)
       userSection(title: "Moderators", allMembers: members, withRole: .moderator)
       userSection(title: "Users", allMembers: members, withRole: .user)
@@ -146,7 +171,8 @@ public struct RoomInspectorView<Room: MatrixProtocols.Room, RoomMember: MatrixPr
 #Preview {
   RoomInspectorView<MockRoom, MockRoomMember>(
     room: MockRoom.previewRoom, members: [], roomInfo: MockRoomInfo(), imageLoader: nil,
-    onSelectUser: { _ in }, inspectorVisible: .constant(true)
+    onSelectUser: { _ in }, inspectorVisible: .constant(true),
+    defaultNotificationMode: .allMessages, changeNotifications: { _ in }
   )
   .frame(width: 250, height: 500)
 }

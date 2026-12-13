@@ -25,6 +25,9 @@ public class MatrixClient {
 
   public internal(set) var spaceService: LiveSpaceService!
 
+  @ObservationIgnored public private(set) var roomNotificationPreferences:
+    RoomNotificationPreferences!
+
   private var clientDelegateHandle: TaskHandle?
   public internal(set) var authenticationFailed: Bool = false
 
@@ -59,6 +62,7 @@ public class MatrixClient {
     try await client.restoreSession(session: userSession.session)
 
     spaceService = LiveSpaceService(client: self.client, spaceService: await client.spaceService())
+    roomNotificationPreferences = RoomNotificationPreferences(client: self.client)
     clientDelegateHandle = try? client.setDelegate(delegate: self)
   }
 
@@ -73,6 +77,7 @@ public class MatrixClient {
     self.client = client
 
     spaceService = LiveSpaceService(client: self.client, spaceService: await client.spaceService())
+    roomNotificationPreferences = RoomNotificationPreferences(client: self.client)
     clientDelegateHandle = try? self.client.setDelegate(delegate: self)
   }
 

@@ -12,6 +12,10 @@ struct InspectorScreen: View {
     windowState.focusUser(userId: user.id)
   }
 
+  var notificationPreferences: RoomNotificationPreferences? {
+    windowState.matrixClient?.roomNotificationPreferences
+  }
+
   @ViewBuilder
   var content: some View {
     @Bindable var windowState = windowState
@@ -38,7 +42,15 @@ struct InspectorScreen: View {
         MactrixUI.RoomInspectorView(
           room: timeline.room, members: timeline.room.members, roomInfo: timeline.room.roomInfo,
           imageLoader: windowState.matrixClient, onSelectUser: onSelectUser,
-          inspectorVisible: $windowState.inspectorVisible)
+          inspectorVisible: $windowState.inspectorVisible,
+          defaultNotificationMode: timeline.room.roomInfo.flatMap {
+            notificationPreferences?.defaultMode(for: $0)
+          },
+          changeNotifications: notificationPreferences.map { settings in
+            { [roomId = timeline.room.id] action in
+              try await settings.perform(action, roomId: roomId)
+            }
+          })
       case .none, .newRoom, .previewRoom, .loadMatrixUrl(_), .loadingRoom, .user(profile: _):
         Text("No room selected")
           .inspectorColumnWidth(min: 200, ideal: 250, max: 900)

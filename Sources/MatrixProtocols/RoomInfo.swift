@@ -50,7 +50,8 @@ public protocol RoomInfo {
   var joinedMembersCount: UInt64 { get }
   var highlightCount: UInt64 { get }
   var notificationCount: UInt64 { get }
-  // var cachedUserDefinedNotificationMode: RoomNotificationMode? { get }
+  /// The room's notification mode override, or `nil` if the account default applies.
+  var userDefinedNotificationMode: RoomNotificationMode? { get }
   var hasRoomCall: Bool { get }
   var activeRoomCallParticipants: [String] { get }
   /**
@@ -102,7 +103,9 @@ public protocol RoomInfo {
 }
 
 public struct MockRoomInfo: RoomInfo {
-  public init() {}
+  public init(userDefinedNotificationMode: RoomNotificationMode? = nil) {
+    self.userDefinedNotificationMode = userDefinedNotificationMode
+  }
 
   public var id: String { "mock_id" }
 
@@ -139,6 +142,8 @@ public struct MockRoomInfo: RoomInfo {
   public var highlightCount: UInt64 { 0 }
 
   public var notificationCount: UInt64 { 2 }
+
+  public var userDefinedNotificationMode: RoomNotificationMode?
 
   public var hasRoomCall: Bool { false }
 
