@@ -3,7 +3,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 workspace := "Mactrix.xcworkspace"
 scheme := "Mactrix"
 destination := "platform=macOS"
-xcodebuild := "xcodebuild -workspace " + workspace + " -scheme " + scheme + " -destination '" + destination + "'"
+# Let xcodebuild create provisioning profiles when local team signing is configured.
+provisioning := if path_exists("Mactrix/Config/Signing.local.xcconfig") == "true" { " -allowProvisioningUpdates" } else { "" }
+xcodebuild := "xcodebuild -workspace " + workspace + " -scheme " + scheme + " -destination '" + destination + "'" + provisioning
 
 # Pipe xcodebuild output through xcbeautify when it is installed.
 pretty := if `xcbeautify --version >/dev/null 2>&1 && echo yes || true` == "yes" { "| xcbeautify" } else { "" }

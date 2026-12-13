@@ -7,3 +7,4 @@ DerivedData/
 .netrc
 build/
 Mactrix/Config/CloudMetadata.generated.xcconfig
+Mactrix/Config/Signing.local.xcconfig

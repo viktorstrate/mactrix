@@ -22,6 +22,8 @@
 				Config/CloudMetadata.generated.xcconfig,
 				Config/Deployment.xcconfig,
 				Config/Local.xcconfig,
+				Config/Signing.local.xcconfig,
+				Config/Signing.local.xcconfig.example,
 				Info.plist,
 			);
 			target = 343858412EB394590010922A /* Mactrix */;
@@ -315,7 +317,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.qpqp.mactrix;
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.qpqp.mactrix$(MACTRIX_BUNDLE_ID_SUFFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -370,7 +372,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.qpqp.mactrix;
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.qpqp.mactrix$(MACTRIX_BUNDLE_ID_SUFFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;
@@ -483,7 +485,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.qpqp.mactrix;
+				PRODUCT_BUNDLE_IDENTIFIER = "dk.qpqp.mactrix$(MACTRIX_BUNDLE_ID_SUFFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES = NO;

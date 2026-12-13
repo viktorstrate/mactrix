@@ -7,3 +7,6 @@ MACTRIX_USE_DATA_PROTECTION_KEYCHAIN = NO
 
 MARKETING_VERSION = 0.0.0
 MACTRIX_GIT_COMMIT = local
+
+// Optional per-developer signing overrides; see Signing.local.xcconfig.example.
+#include? "Signing.local.xcconfig"
