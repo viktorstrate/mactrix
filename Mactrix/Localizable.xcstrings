@@ -3998,6 +3998,22 @@
         }
       }
     },
+    "Muted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lydløs"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummgeschaltet"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "da" : {

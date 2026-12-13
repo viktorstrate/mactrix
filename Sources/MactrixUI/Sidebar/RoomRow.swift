@@ -69,9 +69,17 @@ public struct RoomRow: View {
   var label: some View {
     Label(
       title: {
-        Text(title)
-          .lineLimit(1)
-          .truncationMode(.tail)
+        HStack(spacing: 4) {
+          Text(title)
+            .lineLimit(1)
+            .truncationMode(.tail)
+          if isMuted {
+            Image(systemName: "bell.slash")
+              .imageScale(.small)
+              .foregroundStyle(.secondary)
+              .accessibilityLabel("Muted")
+          }
+        }
       },
       icon: {
         if avatarUrl != nil || roomInfo?.isDirect == true {
@@ -111,6 +119,10 @@ public struct RoomRow: View {
     } else {
       return Int(roomInfo.numUnreadMessages)
     }
+  }
+
+  var isMuted: Bool {
+    roomInfo?.userDefinedNotificationMode == .mute
   }
 
   var isUnread: Bool {
@@ -183,6 +195,14 @@ public struct RoomRow: View {
         title: "Room row 2",
         avatarUrl: nil,
         roomInfo: nil,
+        imageLoader: nil,
+        joinRoom: nil
+      )
+
+      RoomRow(
+        title: "Muted room",
+        avatarUrl: nil,
+        roomInfo: MockRoomInfo(userDefinedNotificationMode: .mute),
         imageLoader: nil,
         joinRoom: nil
       )
