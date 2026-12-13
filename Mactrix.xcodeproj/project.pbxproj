@@ -22,6 +22,8 @@
 				Config/CloudMetadata.generated.xcconfig,
 				Config/Deployment.xcconfig,
 				Config/Local.xcconfig,
+				Config/Signing.local.xcconfig,
+				Config/Signing.local.xcconfig.example,
 				Info.plist,
 			);
 			target = 343858412EB394590010922A /* Mactrix */;

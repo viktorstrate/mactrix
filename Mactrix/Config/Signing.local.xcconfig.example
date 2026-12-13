@@ -1,0 +1,13 @@
+// Optional: sign local builds with your own Apple Developer team.
+// Copy this file to Signing.local.xcconfig (gitignored) and set your team ID.
+//
+// Ad-hoc signed builds use the legacy keychain, which asks for access again after every rebuild.
+// Team-signed builds use the Data Protection Keychain, which never asks.
+// Your team can't register dk.qpqp.mactrix, so these builds use a separate bundle identifier,
+// and you have to sign in again once.
+
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_IDENTITY = Apple Development
+CODE_SIGN_ENTITLEMENTS = Mactrix/Deployment.entitlements
+MACTRIX_BUNDLE_ID_SUFFIX = .dev
+MACTRIX_USE_DATA_PROTECTION_KEYCHAIN = YES
