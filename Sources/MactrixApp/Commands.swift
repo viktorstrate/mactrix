@@ -67,6 +67,12 @@ public struct AppCommands: Commands {
         NSApp.orderFrontStandardAboutPanel(options: [
           .applicationVersion: version.displayVersion,
           .version: version.build,
+          .credits: NSAttributedString(
+            string: version.credits,
+            attributes: [
+              .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+              .foregroundColor: NSColor.secondaryLabelColor,
+            ]),
         ])
       }
     }
