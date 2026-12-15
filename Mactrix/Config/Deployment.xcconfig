@@ -7,4 +7,7 @@ MACTRIX_USE_DATA_PROTECTION_KEYCHAIN = YES
 
 MARKETING_VERSION = 0.0.0
 MACTRIX_GIT_COMMIT = local
+
+// The Embed Build Metadata phase reads Git to version local builds.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
 #include? "CloudMetadata.generated.xcconfig"

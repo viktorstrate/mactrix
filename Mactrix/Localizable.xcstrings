@@ -4,6 +4,22 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ build" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-build"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Build"
+          }
+        }
+      }
+    },
     "%@, %lld unread in other accounts" : {
       "localizations" : {
         "en" : {
@@ -3529,6 +3545,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird geladen …"
+          }
+        }
+      }
+    },
+    "Local %@ build" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalt %@-build"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokaler %@-Build"
           }
         }
       }

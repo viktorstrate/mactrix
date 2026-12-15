@@ -62,7 +62,7 @@ emoji-test:
 
 # Build a Release app and install it to /Applications
 install-release:
-    {{ xcodebuild }} build -configuration Release MACTRIX_GIT_COMMIT="$(git rev-parse HEAD)" {{ pretty }}
+    {{ xcodebuild }} build -configuration Release {{ pretty }}
     app="$({{ xcodebuild }} -configuration Release -showBuildSettings 2>/dev/null \
       | awk -F' = ' '/ BUILT_PRODUCTS_DIR = /{dir=$2} / FULL_PRODUCT_NAME = /{name=$2} END{print dir "/" name}')"; \
     if pgrep -xq Mactrix; then osascript -e 'quit app "Mactrix"'; sleep 1; fi; \
