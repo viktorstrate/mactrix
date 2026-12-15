@@ -27,6 +27,7 @@ public struct RoomEncryptionBadge: View {
 
   public var body: some View {
     Label(badge.label, systemImage: badge.icon)
+      .lineLimit(1)
       .font(.subheadline.bold())
       .padding(.vertical, 6)
       .padding(.horizontal, 10)

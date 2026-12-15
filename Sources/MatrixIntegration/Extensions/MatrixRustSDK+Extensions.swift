@@ -63,6 +63,36 @@ extension MatrixRustSDK.RoomInfo: MatrixProtocols.RoomInfo {
     guard isDirect, heroes.count == 1 else { return nil }
     return heroes.first?.userId
   }
+
+  public var userDefinedNotificationMode: MatrixProtocols.RoomNotificationMode? {
+    cachedUserDefinedNotificationMode?.asModel
+  }
+}
+
+extension MatrixRustSDK.RoomNotificationMode {
+  var asModel: MatrixProtocols.RoomNotificationMode {
+    switch self {
+    case .allMessages:
+      return .allMessages
+    case .mentionsAndKeywordsOnly:
+      return .mentionsAndKeywordsOnly
+    case .mute:
+      return .mute
+    }
+  }
+}
+
+extension MatrixProtocols.RoomNotificationMode {
+  var asSDK: MatrixRustSDK.RoomNotificationMode {
+    switch self {
+    case .allMessages:
+      return .allMessages
+    case .mentionsAndKeywordsOnly:
+      return .mentionsAndKeywordsOnly
+    case .mute:
+      return .mute
+    }
+  }
 }
 
 /* extension MatrixRustSDK.TimelineItem: @retroactive Hashable, @retroactive Identifiable {

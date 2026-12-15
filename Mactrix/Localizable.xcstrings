@@ -564,6 +564,22 @@
         }
       }
     },
+    "All Messages" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle beskeder"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Nachrichten"
+          }
+        }
+      }
+    },
     "Always" : {
       "localizations" : {
         "da" : {
@@ -1664,6 +1680,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ablehnen"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        }
+      }
+    },
+    "Default (%@)" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard (%@)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard (%@)"
           }
         }
       }
@@ -3780,6 +3828,22 @@
         }
       }
     },
+    "Mentions & Keywords" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omtaler og nøgleord"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erwähnungen & Schlüsselwörter"
+          }
+        }
+      }
+    },
     "Message" : {
       "localizations" : {
         "da" : {
@@ -3946,6 +4010,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weitere Aktionen"
+          }
+        }
+      }
+    },
+    "Mute" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå lyd fra"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummschalten"
+          }
+        }
+      }
+    },
+    "Muted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lydløs"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stummgeschaltet"
           }
         }
       }
@@ -4237,6 +4333,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitteilungen: %llu"
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifikationer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungen"
           }
         }
       }

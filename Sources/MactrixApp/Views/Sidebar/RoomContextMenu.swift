@@ -1,4 +1,6 @@
+import MactrixUI
 import MatrixIntegration
+import MatrixProtocols
 import MatrixRustSDK
 import OSLog
 import SwiftUI
@@ -71,6 +73,29 @@ struct RoomContextMenu: View {
         Label("Copy Link", systemImage: "link")
       }
       .disabled(roomInfo.isDirect)
+
+      if let notificationPreferences = windowState.matrixClient?.roomNotificationPreferences {
+        Menu {
+          RoomNotificationPicker(
+            selection: RoomNotificationChoice(
+              userDefinedMode: roomInfo.userDefinedNotificationMode),
+            defaultMode: notificationPreferences.defaultMode(for: roomInfo)
+          ) { action in
+            Task {
+              do {
+                Logger.viewCycle.info("changing room notifications: \(String(describing: action))")
+                try await notificationPreferences.perform(action, roomId: room.id)
+              } catch {
+                Logger.viewCycle.error("failed to change room notifications: \(error)")
+              }
+            }
+          }
+          .pickerStyle(.inline)
+          .labelsHidden()
+        } label: {
+          Label("Notifications", systemImage: "bell")
+        }
+      }
     }
 
     Button {
