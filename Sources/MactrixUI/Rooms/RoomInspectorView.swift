@@ -86,7 +86,23 @@ public struct RoomInspectorView<Room: MatrixProtocols.Room, RoomMember: MatrixPr
         }
       }
 
-      RoomEncryptionBadge(state: room.encryptionState)
+      HStack {
+        RoomEncryptionBadge(state: room.encryptionState)
+        RoomNotificationBadge(
+          selection: RoomNotificationChoice(
+            userDefinedMode: roomInfo?.userDefinedNotificationMode),
+          defaultMode: defaultNotificationMode
+        ) { action in
+          Task {
+            do {
+              try await changeNotifications?(action)
+            } catch {
+              Logger.viewCycle.error("failed to change room notifications: \(error)")
+            }
+          }
+        }
+        .disabled(roomInfo == nil || changeNotifications == nil)
+      }
 
       if let topic = room.topic {
         Text(topic.formatAsMarkdown)
@@ -124,25 +140,6 @@ public struct RoomInspectorView<Room: MatrixProtocols.Room, RoomMember: MatrixPr
   public var body: some View {
     List {
       header
-
-      if let roomInfo, let changeNotifications {
-        Section("Notifications") {
-          RoomNotificationPicker(
-            selection: RoomNotificationChoice(
-              userDefinedMode: roomInfo.userDefinedNotificationMode),
-            defaultMode: defaultNotificationMode
-          ) { action in
-            Task {
-              do {
-                try await changeNotifications(action)
-              } catch {
-                Logger.viewCycle.error("failed to change room notifications: \(error)")
-              }
-            }
-          }
-          .labelsHidden()
-        }
-      }
 
       userSection(title: "Admins", allMembers: members, withRole: .administrator)
       userSection(title: "Moderators", allMembers: members, withRole: .moderator)
