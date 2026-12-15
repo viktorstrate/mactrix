@@ -7,6 +7,8 @@ import SwiftUI
 struct SidebarView: View {
   @Environment(WindowState.self) var windowState
 
+  @AppStorage(SidebarLayout.mergeDirectsAndRoomsKey) private var mergeDirectsAndRooms: Bool = false
+
   @State private var members: [MatrixRustSDK.RoomMember] = []
   @State private var membersLoading = false
   @State private var membersError: String?
@@ -55,6 +57,11 @@ struct SidebarView: View {
       let favoriteIDs = Set(favorites.map(\.id))
       return !isSpace && !isDirect && !favoriteIDs.contains(room.id)
     }
+  }
+
+  var directsAndRooms: [SidebarRoom] {
+    let favoriteIDs = Set(favorites.map(\.id))
+    return visibleRooms.filter { !$0.room.isSpace() && !favoriteIDs.contains($0.id) }
   }
 
   var spaces: [SidebarSpaceRoom] {
@@ -134,32 +141,49 @@ struct SidebarView: View {
         }
       }
 
-      Section("Directs", isExpanded: $windowState.sidebarSections.directs) {
-        ForEach(directs) { room in
-          MactrixUI.RoomRow(
-            title: title(for: room, fallback: String(localized: "Unknown user")),
-            avatarUrl: room.room.avatarUrl(),
-            roomInfo: room.roomInfo,
-            imageLoader: windowState.matrixClient,
-            joinRoom: nil
-          )
-          .contextMenu {
-            RoomContextMenu(room: room)
+      if !mergeDirectsAndRooms {
+        Section("Directs", isExpanded: $windowState.sidebarSections.directs) {
+          ForEach(directs) { room in
+            MactrixUI.RoomRow(
+              title: title(for: room, fallback: String(localized: "Unknown user")),
+              avatarUrl: room.room.avatarUrl(),
+              roomInfo: room.roomInfo,
+              imageLoader: windowState.matrixClient,
+              joinRoom: nil
+            )
+            .contextMenu {
+              RoomContextMenu(room: room)
+            }
           }
         }
-      }
 
-      Section("Rooms", isExpanded: $windowState.sidebarSections.rooms) {
-        ForEach(rooms) { room in
-          MactrixUI.RoomRow(
-            title: room.room.displayName() ?? String(localized: "Unknown room"),
-            avatarUrl: room.room.avatarUrl(),
-            roomInfo: room.roomInfo,
-            imageLoader: windowState.matrixClient,
-            joinRoom: nil
-          )
-          .contextMenu {
-            RoomContextMenu(room: room)
+        Section("Rooms", isExpanded: $windowState.sidebarSections.rooms) {
+          ForEach(rooms) { room in
+            MactrixUI.RoomRow(
+              title: room.room.displayName() ?? String(localized: "Unknown room"),
+              avatarUrl: room.room.avatarUrl(),
+              roomInfo: room.roomInfo,
+              imageLoader: windowState.matrixClient,
+              joinRoom: nil
+            )
+            .contextMenu {
+              RoomContextMenu(room: room)
+            }
+          }
+        }
+      } else {
+        Section("Chats", isExpanded: $windowState.sidebarSections.directsAndRooms) {
+          ForEach(directsAndRooms) { room in
+            MactrixUI.RoomRow(
+              title: room.room.displayName() ?? String(localized: "Unknown room"),
+              avatarUrl: room.room.avatarUrl(),
+              roomInfo: room.roomInfo,
+              imageLoader: windowState.matrixClient,
+              joinRoom: nil
+            )
+            .contextMenu {
+              RoomContextMenu(room: room)
+            }
           }
         }
       }

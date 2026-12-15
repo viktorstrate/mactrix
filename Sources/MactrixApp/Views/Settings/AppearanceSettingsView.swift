@@ -4,6 +4,7 @@ struct AppearanceSettingsView: View {
   @AppStorage("fontSize") var fontSize: Int = 13
   @AppStorage(ImageAnimationPolicy.defaultsKey) private var imageAnimationPolicy:
     ImageAnimationPolicy = .always
+  @AppStorage(SidebarLayout.mergeDirectsAndRoomsKey) private var mergeDirectsAndRooms: Bool = false
 
   var body: some View {
     Form {
@@ -18,6 +19,14 @@ struct AppearanceSettingsView: View {
             .tag($0)
         }
       }
+      LabeledContent("Merge directs and rooms") {
+        Toggle("Merge directs and rooms", isOn: $mergeDirectsAndRooms)
+          .labelsHidden()
+      }
     }
   }
+}
+
+enum SidebarLayout {
+  static let mergeDirectsAndRoomsKey = "sidebarMergeDirectsAndRooms"
 }
