@@ -67,9 +67,9 @@ final class ChatRoomViewController: NSViewController {
     return nil
   }
 
-  func update(fontSize: Int, reduceTransparency: Bool) {
+  func update(fontSize: Int, compactMessages: Bool, reduceTransparency: Bool) {
     loadViewIfNeeded()
-    timelineController.updateFontSize(fontSize)
+    timelineController.updateMetrics(fontSize: fontSize, compact: compactMessages)
     composerController.update(fontSize: fontSize, reduceTransparency: reduceTransparency)
   }
 
