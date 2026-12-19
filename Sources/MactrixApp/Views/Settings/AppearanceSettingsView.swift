@@ -5,6 +5,7 @@ struct AppearanceSettingsView: View {
   @AppStorage(ImageAnimationPolicy.defaultsKey) private var imageAnimationPolicy:
     ImageAnimationPolicy = .always
   @AppStorage(SidebarLayout.mergeDirectsAndRoomsKey) private var mergeDirectsAndRooms: Bool = false
+  @AppStorage(SidebarLayout.showMessagePreviewsKey) private var showMessagePreviews: Bool = false
 
   var body: some View {
     Form {
@@ -23,10 +24,15 @@ struct AppearanceSettingsView: View {
         Toggle("Merge directs and rooms", isOn: $mergeDirectsAndRooms)
           .labelsHidden()
       }
+      LabeledContent("Show message previews") {
+        Toggle("Show message previews", isOn: $showMessagePreviews)
+          .labelsHidden()
+      }
     }
   }
 }
 
 enum SidebarLayout {
   static let mergeDirectsAndRoomsKey = "sidebarMergeDirectsAndRooms"
+  static let showMessagePreviewsKey = "sidebarShowMessagePreviews"
 }

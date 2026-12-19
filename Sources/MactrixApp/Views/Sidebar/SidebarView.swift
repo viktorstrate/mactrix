@@ -8,6 +8,7 @@ struct SidebarView: View {
   @Environment(WindowState.self) var windowState
 
   @AppStorage(SidebarLayout.mergeDirectsAndRoomsKey) private var mergeDirectsAndRooms: Bool = false
+  @AppStorage(SidebarLayout.showMessagePreviewsKey) private var showMessagePreviews: Bool = false
 
   @State private var members: [MatrixRustSDK.RoomMember] = []
   @State private var membersLoading = false
@@ -132,7 +133,9 @@ struct SidebarView: View {
               avatarUrl: room.room.avatarUrl(),
               roomInfo: room.roomInfo,
               imageLoader: windowState.matrixClient,
-              joinRoom: nil
+              joinRoom: nil,
+              showsPreview: showMessagePreviews,
+              preview: room.latestMessage
             )
             .contextMenu {
               RoomContextMenu(room: room)
@@ -149,7 +152,9 @@ struct SidebarView: View {
               avatarUrl: room.room.avatarUrl(),
               roomInfo: room.roomInfo,
               imageLoader: windowState.matrixClient,
-              joinRoom: nil
+              joinRoom: nil,
+              showsPreview: showMessagePreviews,
+              preview: room.latestMessage
             )
             .contextMenu {
               RoomContextMenu(room: room)
@@ -164,7 +169,9 @@ struct SidebarView: View {
               avatarUrl: room.room.avatarUrl(),
               roomInfo: room.roomInfo,
               imageLoader: windowState.matrixClient,
-              joinRoom: nil
+              joinRoom: nil,
+              showsPreview: showMessagePreviews,
+              preview: room.latestMessage
             )
             .contextMenu {
               RoomContextMenu(room: room)
@@ -179,7 +186,9 @@ struct SidebarView: View {
               avatarUrl: room.room.avatarUrl(),
               roomInfo: room.roomInfo,
               imageLoader: windowState.matrixClient,
-              joinRoom: nil
+              joinRoom: nil,
+              showsPreview: showMessagePreviews,
+              preview: room.latestMessage
             )
             .contextMenu {
               RoomContextMenu(room: room)

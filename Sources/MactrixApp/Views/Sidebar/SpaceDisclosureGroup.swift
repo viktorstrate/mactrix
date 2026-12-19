@@ -9,6 +9,7 @@ struct SpaceDisclosureGroup: View {
 
   @State var space: SidebarSpaceRoom
   @State private var isExpanded: Bool = false
+  @AppStorage(SidebarLayout.showMessagePreviewsKey) private var showMessagePreviews: Bool = false
 
   var loadingRooms: some View {
     Label {
@@ -79,7 +80,9 @@ struct SpaceDisclosureGroup: View {
         avatarUrl: space.spaceRoom.avatarUrl,
         roomInfo: joinedRoom.roomInfo,
         imageLoader: windowState.matrixClient,
-        joinRoom: nil
+        joinRoom: nil,
+        showsPreview: showMessagePreviews,
+        preview: joinedRoom.latestMessage
       )
     } else {
       MactrixUI.RoomRow(
