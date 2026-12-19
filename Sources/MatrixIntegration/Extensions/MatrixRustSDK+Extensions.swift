@@ -191,6 +191,35 @@ extension MatrixRustSDK.VirtualTimelineItem {
   }
 }
 
+extension MatrixRustSDK.LatestEventValue {
+  var messagePreview: MatrixProtocols.RoomMessagePreview? {
+    switch self {
+    case .none, .remoteInvite:
+      return nil
+    case .remote(let timestamp, let sender, let isOwn, let profile, let content):
+      return Self.preview(
+        timestamp: timestamp, sender: sender, isOwn: isOwn, profile: profile, content: content)
+    case .local(let timestamp, let sender, let profile, let content, let state):
+      return Self.preview(
+        timestamp: timestamp, sender: sender, isOwn: true, isFailed: state == .cannotBeSent,
+        profile: profile, content: content)
+    }
+  }
+
+  private static func preview(
+    timestamp: Timestamp, sender: String, isOwn: Bool, isFailed: Bool = false,
+    profile: MatrixRustSDK.ProfileDetails, content: MatrixRustSDK.TimelineItemContent
+  ) -> MatrixProtocols.RoomMessagePreview {
+    var senderName = sender
+    if case .ready(let displayName?, let ambiguous, _, _, _) = profile {
+      senderName = ambiguous ? "\(displayName) (\(sender))" : displayName
+    }
+    return MatrixProtocols.RoomMessagePreview(
+      senderName: senderName, isOwn: isOwn, isFailed: isFailed, text: content.userInterfaceText,
+      date: timestamp.date)
+  }
+}
+
 extension MatrixRustSDK.ProfileDetails {
   var asModel: MatrixProtocols.ProfileDetails {
     switch self {
