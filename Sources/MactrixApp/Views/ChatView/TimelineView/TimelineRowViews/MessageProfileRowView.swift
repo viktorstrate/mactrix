@@ -6,7 +6,9 @@ import MatrixRustSDK
 class MessageProfileRowView: NSView {
   let profilePicture = ProfilePictureButton()
   let name = NSTextField(labelWithString: "")
-  private static var avatarSize: CGFloat { TimelineTypography.scaled(32) }
+  private static var avatarSize: CGFloat {
+    TimelineTypography.scaled(TimelineTypography.isCompact ? 24 : 32)
+  }
   private lazy var avatarTrailingConstraint = profilePicture.trailingAnchor.constraint(
     equalTo: leadingAnchor, constant: TimelineTypography.timestampColumnWidth)
   private lazy var avatarWidthConstraint = profilePicture.widthAnchor.constraint(
@@ -15,7 +17,8 @@ class MessageProfileRowView: NSView {
     equalToConstant: Self.avatarSize)
 
   static var rowHeight: Double {
-    max(32, Double(ceil(TimelineTypography.scaled(32))))
+    let base: CGFloat = TimelineTypography.isCompact ? 26 : 32
+    return max(Double(base), Double(ceil(TimelineTypography.scaled(base))))
   }
 
   private var dragPayload: UserDragPayload?

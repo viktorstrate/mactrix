@@ -134,6 +134,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   private var messageEdit: MessageEditState?
   private var updatingTimelineItems = false
   private var appliedFontSize = TimelineTypography.fontSize
+  private var appliedCompact = TimelineTypography.isCompact
 
   private struct ReadingAnchor {
     let id: String
@@ -457,9 +458,10 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     }
   }
 
-  func updateFontSize(_ fontSize: Int) {
-    guard appliedFontSize != CGFloat(fontSize) else { return }
+  func updateMetrics(fontSize: Int, compact: Bool) {
+    guard appliedFontSize != CGFloat(fontSize) || appliedCompact != compact else { return }
     appliedFontSize = CGFloat(fontSize)
+    appliedCompact = compact
     guard isViewLoaded else { return }
 
     let clipView = scrollView.contentView

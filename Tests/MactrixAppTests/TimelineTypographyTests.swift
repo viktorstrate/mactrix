@@ -8,6 +8,8 @@ import Testing
 struct TimelineTypographyTests {
   @Test func preferenceScalesReusedViewsAndMeasurements() throws {
     let defaults = UserDefaults.standard
+    let restoreDensity = pinRegularDensity()
+    defer { restoreDensity() }
     let original = defaults.object(forKey: "fontSize")
     defer {
       if let original {
@@ -68,6 +70,8 @@ struct TimelineTypographyTests {
 
   @Test func avatarsAndFileIconsScaleButMediaDimensionsStayFixed() throws {
     let defaults = UserDefaults.standard
+    let restoreDensity = pinRegularDensity()
+    defer { restoreDensity() }
     let original = defaults.object(forKey: "fontSize")
     defer {
       if let original {
@@ -130,6 +134,21 @@ struct TimelineTypographyTests {
       #expect(MessageReadReceiptsView.rowHeight >= ceil(TimelineTypography.scaled(14)))
       #expect(imageView.height(for: image, width: 240) == imageHeight)
       #expect(videoView.height(for: video, width: 240) == videoHeight)
+    }
+  }
+
+  /// These expectations assume regular density, which a developer's own settings may override.
+  private func pinRegularDensity() -> () -> Void {
+    let defaults = UserDefaults.standard
+    let key = TimelineTypography.compactMessagesKey
+    let original = defaults.object(forKey: key)
+    defaults.set(false, forKey: key)
+    return {
+      if let original {
+        defaults.set(original, forKey: key)
+      } else {
+        defaults.removeObject(forKey: key)
+      }
     }
   }
 
