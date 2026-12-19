@@ -202,6 +202,17 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
     }
   }
 
+  func preferredWidth(for content: MsgLikeContent, maxWidth: CGFloat) -> CGFloat {
+    guard case .message(let message) = content.kind, case .video(let video) = message.msgType
+    else { return maxWidth }
+    let mediaWidth = Self.mediaSize(for: video, width: maxWidth).width
+    guard captionView.isEditing || video.caption?.isEmpty == false || video.formattedCaption != nil
+    else { return mediaWidth }
+    let captionWidth = captionView.preferredWidth(
+      forCaption: video.caption, formatted: video.formattedCaption, maxWidth: maxWidth)
+    return max(mediaWidth, captionWidth)
+  }
+
   private static func mediaSize(for video: VideoMessageContent, width: CGFloat) -> CGSize {
     guard let info = video.info, let pixelWidth = info.width, let pixelHeight = info.height,
       pixelWidth > 0, pixelHeight > 0

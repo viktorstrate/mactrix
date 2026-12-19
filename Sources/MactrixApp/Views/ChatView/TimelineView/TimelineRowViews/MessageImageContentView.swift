@@ -186,6 +186,16 @@ final class MessageImageContentView: NSView, MessageMediaPreviewContentView {
           forCaption: image.caption, formatted: image.formattedCaption, width: width))
   }
 
+  func preferredWidth(for content: MsgLikeContent, maxWidth: CGFloat) -> CGFloat {
+    guard let image = Self.image(from: content) else { return maxWidth }
+    let imageWidth = Self.imageSize(for: image, width: maxWidth).width
+    guard captionView.isEditing || image.caption?.isEmpty == false || image.formattedCaption != nil
+    else { return imageWidth }
+    let captionWidth = captionView.preferredWidth(
+      forCaption: image.caption, formatted: image.formattedCaption, maxWidth: maxWidth)
+    return max(imageWidth, captionWidth)
+  }
+
   private func updateImageSize(for image: ImageMessageContent, width: CGFloat) {
     let size = Self.imageSize(for: image, width: max(width, 1))
     imageWidthConstraint.constant = size.width

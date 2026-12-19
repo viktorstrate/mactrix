@@ -28,11 +28,18 @@ final class MessageRowView: NSView {
   private var isMessageSelected = false
 
   private static var timestampWidth: CGFloat { TimelineTypography.timestampColumnWidth }
-  private static var contentHorizontalInset: CGFloat { timestampWidth + 26 }
+  static var contentHorizontalInset: CGFloat { timestampWidth + 26 }
   private static let replySpacing: CGFloat = 20
   private static let threadSpacing: CGFloat = 10
   private static let reactionSpacing: CGFloat = 10
   private static let receiptSpacing: CGFloat = 10
+  private static var usesBubbles: Bool { TimelineTypography.usesMessageBubbles }
+  private static var bubbleHorizontalPadding: CGFloat { usesBubbles ? 10 : 0 }
+  static var bubbleVerticalPadding: CGFloat { usesBubbles ? 6 : 0 }
+  private static let bubbleAttachmentMinWidth: CGFloat = 260
+  private static let yieldingPriority = NSLayoutConstraint.Priority(999)
+  private static let bubbleMaxWidthFraction: CGFloat = 0.75
+  private static let bubbleNarrowRowWidth: CGFloat = 240
 
   private let timestamp = NSTextField(labelWithString: "")
   private let editedLabel = NSTextField(labelWithString: String(localized: "(edited)"))
@@ -41,14 +48,47 @@ final class MessageRowView: NSView {
   private lazy var timestampWidthConstraint = timestamp.widthAnchor.constraint(
     equalToConstant: Self.timestampWidth)
   private let contentView: any MessageContentRowView
+  private let contentColumn = NSLayoutGuide()
+  private let bubbleView = MessageBubbleView()
+  private var content: MatrixRustSDK.MsgLikeContent?
+  private var columnMinWidth: CGFloat = 0
+  private var cachedBubbleWidths: (key: BubbleWidthsKey, widths: BubbleWidths)?
+
+  private struct BubbleWidthsKey: Equatable {
+    let rowWidth: CGFloat
+    let usesBubbles: Bool
+    let fontSize: CGFloat
+  }
+  private var isOwn = false
+
+  private lazy var columnLeading = contentColumn.leadingAnchor.constraint(
+    equalTo: leadingAnchor, constant: Self.timestampWidth + 16)
+  private lazy var columnTrailing = contentColumn.trailingAnchor.constraint(
+    equalTo: trailingAnchor, constant: -10)
+  private lazy var columnWidth = contentColumn.widthAnchor.constraint(equalToConstant: 0)
+  private lazy var bubbleLeading = bubbleView.leadingAnchor.constraint(
+    equalTo: contentColumn.leadingAnchor)
+  private lazy var bubbleTrailing = bubbleView.trailingAnchor.constraint(
+    equalTo: contentColumn.trailingAnchor)
+  private lazy var measuredBubbleWidth = bubbleView.widthAnchor.constraint(equalToConstant: 0)
+  private lazy var timestampLeading = timestamp.leadingAnchor.constraint(equalTo: leadingAnchor)
+  private lazy var timestampTrailingToColumn = timestamp.trailingAnchor.constraint(
+    equalTo: contentColumn.leadingAnchor, constant: -8)
+  private lazy var timestampTop = timestamp.topAnchor.constraint(equalTo: topAnchor, constant: 6)
+  private lazy var contentInsets = [
+    contentView.leadingAnchor.constraint(equalTo: bubbleView.leadingAnchor),
+    contentView.trailingAnchor.constraint(equalTo: bubbleView.trailingAnchor),
+    contentView.topAnchor.constraint(equalTo: bubbleView.topAnchor),
+    contentView.bottomAnchor.constraint(equalTo: bubbleView.bottomAnchor),
+  ]
   private var replyPreview: MessageReplyPreviewView?
   private var replyDetails: MatrixRustSDK.EmbeddedEventDetails?
   private var replyHeightConstraint: NSLayoutConstraint?
 
-  private var contentTopToReply: NSLayoutConstraint?
-  private lazy var contentTopToRow = contentView.topAnchor.constraint(
+  private var bubbleTopToReply: NSLayoutConstraint?
+  private lazy var bubbleTopToRow = bubbleView.topAnchor.constraint(
     equalTo: topAnchor, constant: 4)
-  private lazy var contentBottomToRow = contentView.bottomAnchor.constraint(
+  private lazy var bubbleBottomToRow = bubbleView.bottomAnchor.constraint(
     equalTo: bottomAnchor, constant: -4)
 
   private var threadSummaryView: MessageThreadSummaryView?
@@ -127,25 +167,28 @@ final class MessageRowView: NSView {
     addSubview(timestamp)
     addSubview(editedLabel)
     addSubview(sendStatusButton)
+    addSubview(bubbleView)
     addSubview(contentView)
+    addLayoutGuide(contentColumn)
+    bubbleView.translatesAutoresizingMaskIntoConstraints = false
 
     // NSTableView may retain an old encapsulated height while a reused row is reconfigured.
-    contentBottomToRow.priority = .init(999)
-    NSLayoutConstraint.activate([
-      timestamp.leadingAnchor.constraint(equalTo: leadingAnchor),
-      timestamp.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-      timestampWidthConstraint,
-      editedLabel.leadingAnchor.constraint(equalTo: timestamp.leadingAnchor),
-      editedLabel.trailingAnchor.constraint(equalTo: timestamp.trailingAnchor),
-      editedLabel.topAnchor.constraint(equalTo: timestamp.bottomAnchor, constant: 1),
-      sendStatusButton.trailingAnchor.constraint(equalTo: timestamp.trailingAnchor),
-      sendStatusButton.centerYAnchor.constraint(equalTo: timestamp.centerYAnchor),
+    bubbleBottomToRow.priority = Self.yieldingPriority
+    measuredBubbleWidth.priority = Self.yieldingPriority
+    NSLayoutConstraint.activate(
+      [
+        timestampTop,
+        timestampWidthConstraint,
+        editedLabel.leadingAnchor.constraint(equalTo: timestamp.leadingAnchor),
+        editedLabel.trailingAnchor.constraint(equalTo: timestamp.trailingAnchor),
+        editedLabel.topAnchor.constraint(equalTo: timestamp.bottomAnchor, constant: 1),
+        sendStatusButton.trailingAnchor.constraint(equalTo: timestamp.trailingAnchor),
+        sendStatusButton.centerYAnchor.constraint(equalTo: timestamp.centerYAnchor),
 
-      contentView.leadingAnchor.constraint(equalTo: timestamp.trailingAnchor, constant: 16),
-      contentView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
-      contentTopToRow,
-      contentBottomToRow,
-    ])
+        bubbleTopToRow,
+        bubbleBottomToRow,
+      ] + contentInsets)
+    applyBubbleLayout()
   }
 
   /// A picker anchor in row coordinates, beside the last reaction or at the content's bottom-left.
@@ -164,6 +207,8 @@ final class MessageRowView: NSView {
 
   func configureEditing(_ state: MessageEditState?) {
     contentView.configureEditing(state)
+    cachedBubbleWidths = nil
+    needsLayout = true
   }
 
   func configure(
@@ -179,7 +224,7 @@ final class MessageRowView: NSView {
     handleMatrixUri: ((MatrixUriScheme) -> Bool)?
   ) {
     // A reused row may still have its previous table height while its content changes.
-    contentBottomToRow.isActive = false
+    bubbleBottomToRow.isActive = false
     threadBottomConstraint?.isActive = false
     reactionsBottomToRow?.isActive = false
     receiptsBottomToRow?.isActive = false
@@ -188,6 +233,13 @@ final class MessageRowView: NSView {
     editedLabel.font = .systemFont(ofSize: TimelineTypography.scaled(10))
     timestampWidthConstraint.constant = Self.timestampWidth
     receiptsHeightConstraint?.constant = MessageReadReceiptsView.rowHeight
+    self.content = content
+    isOwn = event.isOwn
+    columnMinWidth = Self.columnMinWidth(
+      replyDetails: replyDetails, threadSummary: content.threadSummary,
+      reactions: event.reactions, receiptCount: event.userReadReceipts.count)
+    cachedBubbleWidths = nil
+    applyBubbleLayout()
     let date = Date(timeIntervalSince1970: Double(event.timestamp) / 1000)
     timestamp.stringValue = Self.timeFormatter.string(from: date)
     editedLabel.isHidden = !Self.hasBeenEdited(content)
@@ -202,6 +254,94 @@ final class MessageRowView: NSView {
       handleMatrixUri: handleMatrixUri)
     isHovered = false
     updateBackground()
+  }
+
+  private func applyBubbleLayout() {
+    let bubbles = Self.usesBubbles
+    let alignsTrailing = bubbles && isOwn
+    bubbleView.isHidden = !bubbles
+    bubbleView.isOwn = isOwn
+    columnLeading.constant = Self.timestampWidth + 16
+
+    NSLayoutConstraint.deactivate([
+      columnLeading, columnTrailing, columnWidth, bubbleLeading, bubbleTrailing, measuredBubbleWidth,
+      timestampLeading, timestampTrailingToColumn,
+    ])
+    var active: [NSLayoutConstraint] = []
+    if bubbles {
+      active += [columnWidth, measuredBubbleWidth]
+      active += alignsTrailing ? [columnTrailing, bubbleTrailing] : [columnLeading, bubbleLeading]
+    } else {
+      active += [columnLeading, columnTrailing, bubbleLeading, bubbleTrailing]
+    }
+    active.append(alignsTrailing ? timestampTrailingToColumn : timestampLeading)
+    NSLayoutConstraint.activate(active)
+
+    let horizontal = Self.bubbleHorizontalPadding
+    let vertical = Self.bubbleVerticalPadding
+    contentInsets[0].constant = horizontal
+    contentInsets[1].constant = -horizontal
+    contentInsets[2].constant = vertical
+    contentInsets[3].constant = -vertical
+    timestampTop.constant = 6 + vertical
+    updateBubbleWidth()
+  }
+
+  private func updateBubbleWidth() {
+    guard Self.usesBubbles, content != nil, bounds.width > 0 else { return }
+    let widths = layoutBubbleWidths
+    if columnWidth.constant != widths.column {
+      columnWidth.constant = widths.column
+    }
+    if measuredBubbleWidth.constant != widths.bubble {
+      measuredBubbleWidth.constant = widths.bubble
+    }
+  }
+
+  private var layoutBubbleWidths: BubbleWidths {
+    let key = BubbleWidthsKey(
+      rowWidth: bounds.width, usesBubbles: Self.usesBubbles,
+      fontSize: TimelineTypography.fontSize)
+    if let cachedBubbleWidths, cachedBubbleWidths.key == key {
+      return cachedBubbleWidths.widths
+    }
+    guard let content else {
+      let fullWidth = max(bounds.width - Self.contentHorizontalInset, 1)
+      return BubbleWidths(bubble: fullWidth, column: fullWidth)
+    }
+    let widths = bubbleWidths(
+      for: content, rowWidth: bounds.width, columnMinWidth: columnMinWidth)
+    cachedBubbleWidths = (key, widths)
+    return widths
+  }
+
+  struct BubbleWidths: Equatable {
+    let bubble: CGFloat
+    let column: CGFloat
+  }
+
+  static func columnMinWidth(
+    replyDetails: MatrixRustSDK.EmbeddedEventDetails?, threadSummary: MatrixRustSDK.ThreadSummary?,
+    reactions: [MatrixRustSDK.Reaction], receiptCount: Int
+  ) -> CGFloat {
+    if replyDetails != nil || threadSummary != nil || !reactions.isEmpty {
+      return bubbleAttachmentMinWidth
+    }
+    return receiptCount > 0 ? MessageReadReceiptsView.width(for: receiptCount) : 0
+  }
+
+  func bubbleWidths(
+    for content: MatrixRustSDK.MsgLikeContent, rowWidth: CGFloat, columnMinWidth: CGFloat
+  ) -> BubbleWidths {
+    let fullWidth = max(rowWidth - Self.contentHorizontalInset, 1)
+    guard Self.usesBubbles else { return BubbleWidths(bubble: fullWidth, column: fullWidth) }
+    let maxWidth = max(
+      min(fullWidth, Self.bubbleNarrowRowWidth), floor(fullWidth * Self.bubbleMaxWidthFraction))
+    let padding = 2 * Self.bubbleHorizontalPadding
+    let contentWidth = contentView.preferredWidth(
+      for: content, maxWidth: max(maxWidth - padding, 1))
+    let bubble = min(maxWidth, ceil(contentWidth) + padding)
+    return BubbleWidths(bubble: bubble, column: max(bubble, min(maxWidth, columnMinWidth)))
   }
 
   private func configureSendStatus(_ status: MessageSendStatus?) {
@@ -240,14 +380,14 @@ final class MessageRowView: NSView {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
       NSLayoutConstraint.activate([
-        view.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-        view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+        view.leadingAnchor.constraint(equalTo: contentColumn.leadingAnchor),
+        view.trailingAnchor.constraint(equalTo: contentColumn.trailingAnchor),
       ])
       threadSummaryView = view
       threadHeightConstraint = view.heightAnchor.constraint(equalToConstant: 0)
       threadHeightConstraint?.isActive = true
       threadTopConstraint = view.topAnchor.constraint(
-        equalTo: contentView.bottomAnchor, constant: Self.threadSpacing)
+        equalTo: bubbleView.bottomAnchor, constant: Self.threadSpacing)
       threadBottomConstraint = view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -4)
       threadBottomConstraint?.priority = .init(999)
       if let reactionsView {
@@ -275,14 +415,14 @@ final class MessageRowView: NSView {
       let view = MessageReactionsView(frame: .zero)
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
-      view.leadingAnchor.constraint(equalTo: contentView.leadingAnchor).isActive = true
+      view.leadingAnchor.constraint(equalTo: contentColumn.leadingAnchor).isActive = true
       reactionsTrailingToContent = view.trailingAnchor.constraint(
-        equalTo: contentView.trailingAnchor)
+        equalTo: contentColumn.trailingAnchor)
       reactionsView = view
       reactionsHeightConstraint = view.heightAnchor.constraint(equalToConstant: 0)
       reactionsHeightConstraint?.isActive = true
       reactionsTopToContent = view.topAnchor.constraint(
-        equalTo: contentView.bottomAnchor, constant: Self.reactionSpacing)
+        equalTo: bubbleView.bottomAnchor, constant: Self.reactionSpacing)
       if let threadSummaryView {
         reactionsTopToThread = view.topAnchor.constraint(
           equalTo: threadSummaryView.bottomAnchor, constant: Self.reactionSpacing)
@@ -324,13 +464,13 @@ final class MessageRowView: NSView {
         equalToConstant: MessageReadReceiptsView.rowHeight)
       receiptsHeightConstraint = heightConstraint
       NSLayoutConstraint.activate([
-        view.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+        view.trailingAnchor.constraint(equalTo: contentColumn.trailingAnchor),
         heightConstraint,
       ])
       receiptsWidthConstraint = view.widthAnchor.constraint(equalToConstant: 0)
       receiptsWidthConstraint?.isActive = true
       receiptsTopToContent = view.topAnchor.constraint(
-        equalTo: contentView.bottomAnchor, constant: Self.receiptSpacing)
+        equalTo: bubbleView.bottomAnchor, constant: Self.receiptSpacing)
       if let threadSummaryView {
         receiptsTopToThread = view.topAnchor.constraint(
           equalTo: threadSummaryView.bottomAnchor, constant: Self.receiptSpacing)
@@ -353,7 +493,7 @@ final class MessageRowView: NSView {
       receiptsWidthConstraint?.constant = MessageReadReceiptsView.width(for: receipts.count)
     }
 
-    contentBottomToRow.isActive = false
+    bubbleBottomToRow.isActive = false
     threadBottomConstraint?.isActive = false
     reactionsBottomToRow?.isActive = false
     receiptsTopToContent?.isActive = false
@@ -373,7 +513,7 @@ final class MessageRowView: NSView {
       } else if threadSummaryView?.isHidden == false {
         threadBottomConstraint?.isActive = true
       } else {
-        contentBottomToRow.isActive = true
+        bubbleBottomToRow.isActive = true
       }
     } else {
       if !reactions.isEmpty {
@@ -395,8 +535,8 @@ final class MessageRowView: NSView {
     guard let details else {
       replyPreview?.isHidden = true
       replyPreview?.onClick = nil
-      contentTopToReply?.isActive = false
-      contentTopToRow.isActive = true
+      bubbleTopToReply?.isActive = false
+      bubbleTopToRow.isActive = true
       return
     }
 
@@ -405,35 +545,35 @@ final class MessageRowView: NSView {
       preview.translatesAutoresizingMaskIntoConstraints = false
       addSubview(preview)
       NSLayoutConstraint.activate([
-        preview.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-        preview.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+        preview.leadingAnchor.constraint(equalTo: contentColumn.leadingAnchor),
+        preview.trailingAnchor.constraint(equalTo: contentColumn.trailingAnchor),
         preview.topAnchor.constraint(equalTo: topAnchor, constant: 4),
       ])
       replyPreview = preview
       replyHeightConstraint = preview.heightAnchor.constraint(equalToConstant: 28)
       replyHeightConstraint?.isActive = true
-      contentTopToReply = contentView.topAnchor.constraint(
+      bubbleTopToReply = bubbleView.topAnchor.constraint(
         equalTo: preview.bottomAnchor, constant: Self.replySpacing)
     }
 
     replyPreview?.configure(details: details)
     replyPreview?.onClick = onClick
     replyPreview?.isHidden = false
-    contentTopToRow.isActive = false
-    contentTopToReply?.isActive = true
+    bubbleTopToRow.isActive = false
+    bubbleTopToReply?.isActive = true
     updateReplyHeight()
   }
 
   override func layout() {
     super.layout()
+    updateBubbleWidth()
     updateReplyHeight()
     updateReactionsHeight()
   }
 
   private func updateReplyHeight() {
     guard let replyDetails, bounds.width > 0 else { return }
-    let height = MessageReplyPreviewView.height(
-      for: replyDetails, width: max(bounds.width - Self.contentHorizontalInset, 1))
+    let height = MessageReplyPreviewView.height(for: replyDetails, width: currentColumnWidth)
     if replyHeightConstraint?.constant != height {
       replyHeightConstraint?.constant = height
     }
@@ -446,11 +586,13 @@ final class MessageRowView: NSView {
       ? MessageReadReceiptsView.width(for: receiptsView?.receiptCount ?? 0) + Self.receiptSpacing
       : 0
     let height = MessageReactionsView.height(
-      for: reactions, width: max(bounds.width - Self.contentHorizontalInset - receiptWidth, 1))
+      for: reactions, width: max(currentColumnWidth - receiptWidth, 1))
     if reactionsHeightConstraint?.constant != height {
       reactionsHeightConstraint?.constant = height
     }
   }
+
+  private var currentColumnWidth: CGFloat { layoutBubbleWidths.column }
 
   override func mouseEntered(with event: NSEvent) {
     if onHoverChange?(self, true, event) ?? true {
@@ -498,17 +640,23 @@ final class MessageRowView: NSView {
     replyDetails: MatrixRustSDK.EmbeddedEventDetails?, reactions: [MatrixRustSDK.Reaction],
     receiptCount: Int
   ) -> CGFloat {
-    let contentWidth = max(width - Self.contentHorizontalInset, 1)
+    let widths = bubbleWidths(
+      for: content, rowWidth: width,
+      columnMinWidth: Self.columnMinWidth(
+        replyDetails: replyDetails, threadSummary: content.threadSummary, reactions: reactions,
+        receiptCount: receiptCount))
+    let columnWidth = widths.column
+    let contentWidth = max(widths.bubble - 2 * Self.bubbleHorizontalPadding, 1)
     let replyHeight =
       replyDetails.map {
-        MessageReplyPreviewView.height(for: $0, width: contentWidth) + Self.replySpacing
+        MessageReplyPreviewView.height(for: $0, width: columnWidth) + Self.replySpacing
       } ?? 0
     let threadHeight =
       content.threadSummary.map {
         MessageThreadSummaryView.height(for: $0) + Self.threadSpacing
       } ?? 0
     let availableReactionWidth =
-      contentWidth
+      columnWidth
       - (receiptCount > 0
         ? MessageReadReceiptsView.width(for: receiptCount) + Self.receiptSpacing : 0)
     let reactionsHeight =
@@ -520,14 +668,47 @@ final class MessageRowView: NSView {
       receiptCount == 0 || !reactions.isEmpty
       ? 0 : MessageReadReceiptsView.rowHeight + Self.receiptSpacing
     return max(
-      ceil(contentView.height(for: content, width: contentWidth)) + replyHeight + threadHeight
+      ceil(contentView.height(for: content, width: contentWidth))
+        + 2 * Self.bubbleVerticalPadding + replyHeight + threadHeight
         + reactionsHeight + receiptsHeight + 8,
       max(
         Self.hasBeenEdited(content) ? 40 : 28,
-        6 + ceil(timestamp.font?.boundingRectForFont.height ?? 0)
+        6 + Self.bubbleVerticalPadding + ceil(timestamp.font?.boundingRectForFont.height ?? 0)
           + (Self.hasBeenEdited(content)
             ? 1 + ceil(editedLabel.font?.boundingRectForFont.height ?? 0) : 0)))
   }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+final class MessageBubbleView: NSView {
+  var isOwn = false {
+    didSet {
+      if isOwn != oldValue { needsDisplay = true }
+    }
+  }
+
+  override init(frame frameRect: NSRect) {
+    super.init(frame: frameRect)
+    wantsLayer = true
+    layer?.cornerRadius = 12
+    layer?.cornerCurve = .continuous
+  }
+
+  override var wantsUpdateLayer: Bool { true }
+
+  // Dynamic colors resolve against the current appearance only inside updateLayer.
+  override func updateLayer() {
+    layer?.backgroundColor =
+      (isOwn
+      ? NSColor.controlAccentColor.withAlphaComponent(0.22)
+      : NSColor.quaternaryLabelColor).cgColor
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) {

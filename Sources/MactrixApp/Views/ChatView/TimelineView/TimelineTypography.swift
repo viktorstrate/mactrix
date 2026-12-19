@@ -3,6 +3,12 @@ import AppKit
 /// Shared metrics for both timeline rendering and row measurement.
 @MainActor
 enum TimelineTypography {
+  static let messageBubblesKey = "timelineMessageBubbles"
+
+  static var usesMessageBubbles: Bool {
+    UserDefaults.standard.bool(forKey: messageBubblesKey)
+  }
+
   static var fontSize: CGFloat {
     CGFloat(UserDefaults.standard.object(forKey: "fontSize") as? Int ?? 13)
   }
