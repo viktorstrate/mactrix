@@ -18,6 +18,16 @@ class MessageProfileRowView: NSView {
     max(32, Double(ceil(TimelineTypography.scaled(32))))
   }
 
+  static func showsSender(of event: EventTimelineItem) -> Bool {
+    !(TimelineTypography.usesMessageBubbles && event.isOwn)
+  }
+
+  static let ownMessageGroupGap: Double = 8
+
+  static func height(for event: EventTimelineItem) -> Double {
+    showsSender(of: event) ? rowHeight : ownMessageGroupGap
+  }
+
   private var dragPayload: UserDragPayload?
 
   override init(frame frameRect: NSRect) {
@@ -84,6 +94,9 @@ class MessageProfileRowView: NSView {
       contacts.matrixIdentityHelp(userID: event.sender, matrixName: username) ?? displayedName
 
     profilePicture.configure(event: event)
+    let showsSender = Self.showsSender(of: event)
+    profilePicture.isHidden = !showsSender
+    name.isHidden = !showsSender
 
     dragPayload = UserDragPayload(userId: event.sender, username: username, avatarUrl: avatarUrl)
   }

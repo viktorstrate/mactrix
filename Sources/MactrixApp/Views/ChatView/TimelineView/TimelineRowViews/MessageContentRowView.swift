@@ -11,10 +11,14 @@ protocol MessageContentRowView: NSView {
   func configure(content: MatrixRustSDK.MsgLikeContent, matrixClient: MatrixClient?)
   func height(for content: MatrixRustSDK.MsgLikeContent, width: CGFloat) -> CGFloat
   func configureEditing(_ state: MessageEditState?)
+  func preferredWidth(for content: MatrixRustSDK.MsgLikeContent, maxWidth: CGFloat) -> CGFloat
 }
 
 extension MessageContentRowView {
   func configureEditing(_ state: MessageEditState?) {}
+  func preferredWidth(for content: MatrixRustSDK.MsgLikeContent, maxWidth: CGFloat) -> CGFloat {
+    maxWidth
+  }
 }
 
 /// Media rows deliver downloaded files to their owning timeline controller.

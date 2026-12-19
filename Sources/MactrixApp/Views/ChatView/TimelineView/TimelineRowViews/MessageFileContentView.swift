@@ -121,6 +121,10 @@ final class MessageFileContentView: NSView, MessageMediaPreviewContentView {
     return height(for: file, width: width)
   }
 
+  func preferredWidth(for content: MsgLikeContent, maxWidth: CGFloat) -> CGFloat {
+    min(maxWidth, TimelineTypography.scaled(320))
+  }
+
   func height(for file: FileMessageContent, width: CGFloat) -> CGFloat {
     guard captionView.isEditing || file.caption?.isEmpty == false || file.formattedCaption != nil
     else { return FilePreviewButton.contentHeight }

@@ -134,6 +134,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   private var messageEdit: MessageEditState?
   private var updatingTimelineItems = false
   private var appliedFontSize = TimelineTypography.fontSize
+  private var appliedMessageBubbles = TimelineTypography.usesMessageBubbles
 
   private struct ReadingAnchor {
     let id: String
@@ -457,9 +458,11 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     }
   }
 
-  func updateFontSize(_ fontSize: Int) {
-    guard appliedFontSize != CGFloat(fontSize) else { return }
+  func updateMetrics(fontSize: Int, messageBubbles: Bool) {
+    guard appliedFontSize != CGFloat(fontSize) || appliedMessageBubbles != messageBubbles
+    else { return }
     appliedFontSize = CGFloat(fontSize)
+    appliedMessageBubbles = messageBubbles
     guard isViewLoaded else { return }
 
     let clipView = scrollView.contentView
@@ -1603,8 +1606,8 @@ extension TimelineViewController: NSTableViewDelegate {
   func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
     let item = timelineItems[row]
 
-    if case .profile = item {
-      return MessageProfileRowView.rowHeight
+    if case .profile(_, let event) = item {
+      return MessageProfileRowView.height(for: event)
     }
 
     if case .typingIndicator = item {

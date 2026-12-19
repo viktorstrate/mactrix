@@ -67,6 +67,23 @@ final class MessageTextContentView: NSView, MessageContentRowView {
     return measure(Self.attributedBody(for: content), width: width)
   }
 
+  func preferredWidth(for content: MatrixRustSDK.MsgLikeContent, maxWidth: CGFloat) -> CGFloat {
+    if cachedEditingView?.isEditing == true { return maxWidth }
+    return MentionTextLayout.widestLineWidth(
+      for: MentionText.replacingUserLinks(in: Self.attributedBody(for: content)),
+      maxWidth: maxWidth)
+  }
+
+  func preferredWidth(forCaption caption: String?, formatted: FormattedBody?, maxWidth: CGFloat)
+    -> CGFloat
+  {
+    if cachedEditingView?.isEditing == true { return maxWidth }
+    return MentionTextLayout.widestLineWidth(
+      for: MentionText.replacingUserLinks(
+        in: Self.attributedCaption(caption, formatted: formatted)),
+      maxWidth: maxWidth)
+  }
+
   func configureEditing(_ state: MessageEditState?) {
     let editingView: MessageEditingView
     if let cachedEditingView {

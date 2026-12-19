@@ -159,6 +159,63 @@ enum MentionText {
 /// Keeps speculative measurements independent of the displayed text view's layout and selection.
 @MainActor
 enum MentionTextLayout {
+  private static let wrapSafetyPadding: CGFloat = 1
+
+  private final class WidthCacheKey: NSObject {
+    let text: NSAttributedString
+    let maxWidth: CGFloat
+
+    init(text: NSAttributedString, maxWidth: CGFloat) {
+      self.text = NSAttributedString(attributedString: text)
+      self.maxWidth = maxWidth
+    }
+
+    override var hash: Int { text.hash ^ maxWidth.hashValue }
+
+    override func isEqual(_ object: Any?) -> Bool {
+      guard let other = object as? WidthCacheKey else { return false }
+      return maxWidth == other.maxWidth && text.isEqual(to: other.text)
+    }
+  }
+
+  private static let widthCache: NSCache<WidthCacheKey, NSNumber> = {
+    let cache = NSCache<WidthCacheKey, NSNumber>()
+    cache.countLimit = 2000
+    return cache
+  }()
+
+  static func widestLineWidth(for text: NSAttributedString, maxWidth: CGFloat) -> CGFloat {
+    let key = WidthCacheKey(text: text, maxWidth: maxWidth)
+    if let cached = widthCache.object(forKey: key) {
+      return CGFloat(cached.doubleValue)
+    }
+    let width = measureWidestLine(of: text, maxWidth: maxWidth)
+    widthCache.setObject(NSNumber(value: Double(width)), forKey: key)
+    return width
+  }
+
+  private static func measureWidestLine(of text: NSAttributedString, maxWidth: CGFloat) -> CGFloat {
+    let content = NSTextContentStorage()
+    let manager = NSTextLayoutManager()
+    content.addTextLayoutManager(manager)
+    let container = NSTextContainer(
+      size: NSSize(width: max(1, maxWidth), height: .greatestFiniteMagnitude))
+    container.lineFragmentPadding = 0
+    manager.textContainer = container
+    content.textStorage?.setAttributedString(text)
+    manager.ensureLayout(for: content.documentRange)
+    var widest: CGFloat = 0
+    manager.enumerateTextLayoutFragments(
+      from: content.documentRange.location, options: [.ensuresLayout]
+    ) { fragment in
+      for line in fragment.textLineFragments {
+        widest = max(widest, fragment.layoutFragmentFrame.minX + line.typographicBounds.maxX)
+      }
+      return true
+    }
+    return min(maxWidth, ceil(widest) + wrapSafetyPadding)
+  }
+
   static func height(
     for text: NSAttributedString, width: CGFloat, inset: NSSize = .zero,
     lineFragmentPadding: CGFloat = 0, minimumLineHeight: CGFloat = 0

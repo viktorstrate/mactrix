@@ -5,6 +5,7 @@ struct AppearanceSettingsView: View {
   @AppStorage(ImageAnimationPolicy.defaultsKey) private var imageAnimationPolicy:
     ImageAnimationPolicy = .always
   @AppStorage(SidebarLayout.mergeDirectsAndRoomsKey) private var mergeDirectsAndRooms: Bool = false
+  @AppStorage(TimelineTypography.messageBubblesKey) private var messageBubbles: Bool = false
 
   var body: some View {
     Form {
@@ -18,6 +19,10 @@ struct AppearanceSettingsView: View {
           Text(verbatim: "\($0)")
             .tag($0)
         }
+      }
+      LabeledContent("Message bubbles") {
+        Toggle("Message bubbles", isOn: $messageBubbles)
+          .labelsHidden()
       }
       LabeledContent("Merge directs and rooms") {
         Toggle("Merge directs and rooms", isOn: $mergeDirectsAndRooms)
