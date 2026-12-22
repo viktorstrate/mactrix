@@ -1076,9 +1076,12 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
       return
     }
     let underfilled = tableView.bounds.height < scrollView.contentView.bounds.height
+    // Once the count changed, returning to it means that the SDK unloaded items.
+    if lastAutoFillItemCount != timeline.timelineItems.count { lastAutoFillItemCount = nil }
     if onlyIfUnderfilled {
-      guard timeline.focusedEventId != nil, underfilled, timeline.paginationErrorMessage == nil,
-        lastAutoFillItemCount != timeline.timelineItems.count
+      // A live timeline fills itself.
+      guard !timeline.isLive, underfilled, timeline.paginationErrorMessage == nil,
+        lastAutoFillItemCount == nil
       else { return }
     }
 

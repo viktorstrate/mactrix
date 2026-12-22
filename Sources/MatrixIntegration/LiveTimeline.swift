@@ -118,9 +118,8 @@ public final class LiveTimeline {
         Logger.liveTimeline.error("Failed to listen to pagination status: \(error)")
         await fetchOlderMessages()
       }
-    } else if focusedThreadId != nil {
-      await fetchOlderMessages()
     }
+    // The view fills focused timelines, so that closing it cancels the requests.
   }
 
   private func listenToTimelineChanges() async {
@@ -173,13 +172,41 @@ public final class LiveTimeline {
     defer { fetchingOlderMessages = false }
 
     do {
-      hitTimelineStart = try await timeline.paginateBackwards(numEvents: 100)
+      if focusedThreadId != nil {
+        hitTimelineStart = try await paginateThreadBackwards(timeline)
+      } else {
+        hitTimelineStart = try await timeline.paginateBackwards(numEvents: 100)
+      }
     } catch is CancellationError {
       // Navigation can cancel a pending page request.
     } catch {
       paginationErrorMessage = error.localizedDescription
       Logger.liveTimeline.error("Failed to paginate backwards: \(error)")
     }
+  }
+
+  /// Loads older pages of a thread until an older message shows up or the thread starts.
+  ///
+  /// The SDK loads a single page for threads. Edits and reactions count towards its size, so a page
+  /// may not show any older message. The limit keeps a thread without any from loading endlessly.
+  private func paginateThreadBackwards(_ timeline: Timeline) async throws -> Bool {
+    let oldestEventId = oldestEventId
+    for _ in 0..<20 {
+      if try await timeline.paginateBackwards(numEvents: 100) { return true }
+      try Task.checkCancellation()
+      if self.oldestEventId != oldestEventId { break }
+    }
+    return false
+  }
+
+  private var oldestEventId: EventOrTransactionId? {
+    timelineItems.lazy.compactMap { $0.asEvent() }.first?.eventOrTransactionId
+  }
+
+  /// Whether a thread timeline is loaded up to its root.
+  private var hasThreadRoot: Bool {
+    guard let focusedThreadId else { return false }
+    return oldestEventId == .eventId(eventId: focusedThreadId)
   }
 
   public func fetchNewerMessages() async {
@@ -209,6 +236,7 @@ public final class LiveTimeline {
 
 extension LiveTimeline {
   private func updateTimeline(diff: [TimelineDiff]) {
+    let hadThreadRoot = hasThreadRoot
     for update in diff {
       switch update {
       case .append(let values):
@@ -238,6 +266,10 @@ extension LiveTimeline {
 
     if timelineItems.first?.asVirtual() == .timelineStart {
       hitTimelineStart = true
+    }
+    if hadThreadRoot, !hasThreadRoot {
+      // The SDK unloaded older events, for example after a gap in the sync.
+      hitTimelineStart = false
     }
 
     diffDelegate?.timelineDidApply(diffs: diff)
