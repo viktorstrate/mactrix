@@ -1032,10 +1032,10 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   }
 
   @objc func handleTableResize(_ notification: Notification) {
+    // Apply the new width first: it decides whether row heights are outdated.
+    documentView.updateGeometry()
     if oldWidth != tableView.frame.width {
       oldWidth = tableView.frame.width
-
-      documentView.updateGeometry()
 
       tableView.withBottomFollowing {
         let visibleRows = tableView.rows(in: tableView.visibleRect)
@@ -1768,6 +1768,7 @@ extension TimelineViewController {
 class TimelineTableView: NSTableView {
   var onLayout: (() -> Void)?
   var onArrowKey: ((TimelineSelectionDirection) -> Void)?
+  private var remeasureTask: Task<Void, Never>?
 
   func withBottomFollowing(_ update: () -> Void) {
     let followBottom =
@@ -1810,21 +1811,46 @@ class TimelineTableView: NSTableView {
     super.mouseDown(with: event)
   }
 
+  override func setFrameSize(_ newSize: NSSize) {
+    let widthChanged = newSize.width != frame.width
+    super.setFrameSize(newSize)
+    guard widthChanged, !inLiveResize else { return }
+
+    // Other width changes, such as an inspector opening or its divider moving, have no end
+    // like a live resize does, so wait for the width to settle.
+    remeasureTask?.cancel()
+    remeasureTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(100))
+      guard !Task.isCancelled, let self, !self.inLiveResize else { return }
+      self.remeasureRowsKeepingPosition()
+    }
+  }
+
   override func viewDidEndLiveResize() {
     super.viewDidEndLiveResize()
 
     // Visible row heights are refreshed live while resizing the window.
     // The remaining rows are only resized once when live resize ends to stay performant.
-    let visibleRows = rows(in: visibleRect)
+    remeasureRowsKeepingPosition()
+  }
+
+  /// Remeasures every row, staying at the bottom if the timeline follows it and otherwise without
+  /// moving the first visible row. That includes visible rows: some may only have come into view,
+  /// still unmeasured, as the rows around them shrank.
+  private func remeasureRowsKeepingPosition() {
     let allRows = IndexSet(integersIn: 0..<numberOfRows)
+    // Keeping the first visible row in place would push the end out of view if a visible row grew.
+    if (superview as? TimelineDocumentView)?.shouldFollowBottom == true {
+      withBottomFollowing { noteHeightOfRows(withIndexesChanged: allRows) }
+      return
+    }
+    let visibleRows = rows(in: visibleRect)
     guard let scrollView = enclosingScrollView,
       visibleRows.location != NSNotFound, visibleRows.length > 0
     else {
       noteHeightOfRows(withIndexesChanged: allRows)
       return
     }
-    let otherRows = allRows.subtracting(
-      IndexSet(integersIn: visibleRows.lowerBound..<visibleRows.upperBound))
     let clipView = scrollView.contentView
     let anchorRow = visibleRows.location
     let anchorRect = rect(ofRow: anchorRow)
@@ -1834,7 +1860,7 @@ class TimelineTableView: NSTableView {
     NSAnimationContext.runAnimationGroup { context in
       context.duration = 0
       context.allowsImplicitAnimation = false
-      noteHeightOfRows(withIndexesChanged: otherRows)
+      noteHeightOfRows(withIndexesChanged: allRows)
 
       // Heights above the viewport move the anchor in document coordinates.
       // Settle geometry before compensating, including the bottom-aligned table origin.
