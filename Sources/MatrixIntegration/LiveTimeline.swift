@@ -201,6 +201,30 @@ public final class LiveTimeline {
     }
   }
 
+  /// Tells the server that the user has read this timeline up to its newest message.
+  ///
+  /// The SDK would put a thread's receipt on its latest event of any kind. That can be a reaction to
+  /// the thread root or an edit of it, which servers reject because the root is not in the thread.
+  public func markAsRead() async throws {
+    guard let timeline else { return }
+    guard let focusedThreadId else {
+      try await timeline.markAsRead(receiptType: .read)
+      return
+    }
+    guard let reply = latestReplyByOthers else { return }
+    let eventId = reply.eventOrTransactionId.id
+    try await timeline.sendReadReceipt(receiptType: .read, eventId: eventId)
+    room.threads.didRead(
+      threadRootId: focusedThreadId, upTo: eventId, timestamp: reply.timestamp)
+  }
+
+  private var latestReplyByOthers: EventTimelineItem? {
+    timelineItems.lazy.reversed().compactMap { $0.asEvent() }.first {
+      guard case .eventId(let id) = $0.eventOrTransactionId else { return false }
+      return !$0.isOwn && id != focusedThreadId
+    }
+  }
+
   public func focusEvent(id eventId: EventOrTransactionId) {
     Logger.liveTimeline.info("focus event: \(eventId.id)")
     focusDelegate?.focusTimelineEvent(id: eventId)

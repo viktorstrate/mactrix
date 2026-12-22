@@ -8,10 +8,16 @@ final class MessageThreadSummaryView: NSButton {
   private let icon = NSImageView()
   private let heading = NSTextField(labelWithString: "")
   private let snippet = NSTextField(labelWithString: "")
+  private let unreadDot = NSImageView()
+  private lazy var headingHeight = heading.heightAnchor.constraint(
+    equalToConstant: Self.lineHeight)
 
   private static var font: NSFont {
     NSFontManager.shared.convert(
       NSFont.systemFont(ofSize: TimelineTypography.fontSize), toHaveTrait: .italicFontMask)
+  }
+  private static var unreadFont: NSFont {
+    NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
   }
   private static var lineHeight: CGFloat {
     ceil(font.boundingRectForFont.height)
@@ -41,10 +47,20 @@ final class MessageThreadSummaryView: NSButton {
       field.translatesAutoresizingMaskIntoConstraints = false
     }
     snippet.textColor = .secondaryLabelColor
+    // Lets a long heading make room for the dot instead of pushing it out.
+    heading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+    unreadDot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
+    unreadDot.imageScaling = .scaleProportionallyUpOrDown
+    unreadDot.contentTintColor = .controlAccentColor
+    unreadDot.setAccessibilityElement(false)  // Part of the button's label.
+    unreadDot.isHidden = true
+    unreadDot.translatesAutoresizingMaskIntoConstraints = false
 
     addSubview(icon)
     addSubview(heading)
     addSubview(snippet)
+    addSubview(unreadDot)
     NSLayoutConstraint.activate([
       icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
       icon.centerYAnchor.constraint(equalTo: heading.centerYAnchor),
@@ -52,21 +68,40 @@ final class MessageThreadSummaryView: NSButton {
       icon.heightAnchor.constraint(equalToConstant: 16),
 
       heading.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 4),
-      heading.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
       heading.topAnchor.constraint(equalTo: topAnchor, constant: Self.padding),
+      // A bold heading must not move the snippet.
+      headingHeight,
+
+      unreadDot.leadingAnchor.constraint(equalTo: heading.trailingAnchor, constant: 4),
+      unreadDot.trailingAnchor.constraint(
+        lessThanOrEqualTo: trailingAnchor, constant: -Self.padding),
+      unreadDot.centerYAnchor.constraint(equalTo: heading.centerYAnchor),
+      unreadDot.widthAnchor.constraint(equalToConstant: 8),
+      unreadDot.heightAnchor.constraint(equalToConstant: 8),
 
       snippet.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding),
-      snippet.trailingAnchor.constraint(equalTo: heading.trailingAnchor),
+      snippet.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.padding),
       snippet.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: Self.lineSpacing),
     ])
   }
 
-  func configure(summary: ThreadSummary) {
-    heading.font = Self.font
+  func configure(summary: ThreadSummary, isUnread: Bool) {
     snippet.font = Self.font
+    headingHeight.constant = Self.lineHeight
     heading.stringValue = String(localized: "Thread (\(summary.numReplies()) messages)")
     snippet.stringValue = summary.description ?? ""
     snippet.isHidden = summary.description == nil
+    setUnread(isUnread)
+  }
+
+  /// Marks the thread as having unread replies. Doesn't change the height.
+  func setUnread(_ isUnread: Bool) {
+    heading.font = isUnread ? Self.unreadFont : Self.font
+    unreadDot.isHidden = !isUnread
+    let label = [
+      isUnread ? String(localized: "Unread") : "", heading.stringValue, snippet.stringValue,
+    ]
+    setAccessibilityLabel(label.filter { !$0.isEmpty }.joined(separator: ", "))
   }
 
   static func height(for summary: ThreadSummary) -> CGFloat {

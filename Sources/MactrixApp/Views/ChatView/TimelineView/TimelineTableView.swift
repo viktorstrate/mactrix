@@ -153,6 +153,10 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   private var showTopPaginationSpinner = false
   private var showBottomPaginationSpinner = false
   private(set) var timelineItems: [TimelineItemRowInfo] = []
+  private var threadObservation: Task<Void, Never>?
+  private var unreadThreadIDs = Set<String>()
+  /// The rows whose threads were last passed to the thread list, unless they changed since.
+  private var shownThreadRows: NSRange?
 
   init(
     windowState: WindowState, timeline: LiveTimeline,
@@ -182,6 +186,8 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     timelineFetchTask = nil
     timelineForwardFetchTask?.cancel()
     timelineForwardFetchTask = nil
+    threadObservation?.cancel()
+    threadObservation = nil
     tornDown = true
 
     for task in actionTasks.values {
@@ -339,6 +345,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
           onThreadClick: { [weak self] in
             self?.windowState.focusThread(rootEventId: event.eventOrTransactionId.id)
           },
+          isThreadUnread: self.unreadThreadIDs.contains(event.eventOrTransactionId.id),
           ownUserId: try? self.windowState.matrixClient?.client.userId(),
           onReactionClick: { [weak self] key in
             self?.toggleReaction(key, for: event)
@@ -413,6 +420,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     listenForRecentReactions()
     listenForRoomInfo()
     listenForTimelinePagination()
+    observeThreads()
     if let recentReactions = windowState.matrixClient?.recentReactions {
       startActionTask {
         _ = await recentReactions.refresh()
@@ -424,6 +432,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     super.viewDidLayout()
     documentView.updateGeometry()
     positionInitiallyIfNeeded()
+    showVisibleThreads()
     paginateIfNeeded(onlyIfUnderfilled: true)
   }
 
@@ -547,6 +556,52 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
         tableView.noteHeightOfRows(withIndexesChanged: changedRows)
       }
     }
+  }
+
+  /// Marks threads with unread replies, whether or not the inspector lists them.
+  private func observeThreads() {
+    // A thread's own timeline shows the replies themselves.
+    guard timeline.focusedThreadId == nil else { return }
+    threadObservation = Task { [threads = timeline.room.threads] in await threads.observe() }
+    listenForUnreadThreads()
+  }
+
+  private func listenForUnreadThreads() {
+    guard !tornDown else { return }
+    let unread = withObservationTracking {
+      timeline.room.threads.unreadThreadIds
+    } onChange: { [weak self] in
+      Task { @MainActor [weak self] in
+        self?.listenForUnreadThreads()
+      }
+    }
+    guard unread != unreadThreadIDs else { return }
+    unreadThreadIDs = unread
+    // Includes rows that AppKit keeps ready outside the viewport.
+    tableView.enumerateAvailableRowViews { rowView, row in
+      guard timelineItems.indices.contains(row),
+        case .message(_, let event, _) = timelineItems[row],
+        let view = rowView.view(atColumn: 0) as? MessageRowView
+      else { return }
+      view.setThreadUnread(unread.contains(event.eventOrTransactionId.id))
+    }
+  }
+
+  /// Tells the thread list which threads are visible, as it may not have loaded the older ones.
+  private func showVisibleThreads() {
+    guard !tornDown, positionedInitially, timeline.focusedThreadId == nil else { return }
+    let visibleRows = tableView.rows(in: tableView.visibleRect)
+    guard visibleRows != shownThreadRows else { return }
+    shownThreadRows = visibleRows
+    var summaries: [String: MatrixRustSDK.ThreadSummary] = [:]
+    for row in visibleRows.lowerBound..<visibleRows.upperBound {
+      guard timelineItems.indices.contains(row),
+        case .message(_, let event, let content) = timelineItems[row],
+        case .eventId(let id) = event.eventOrTransactionId, let summary = content.threadSummary
+      else { continue }
+      summaries[id] = summary
+    }
+    timeline.room.threads.show(summaries)
   }
 
   private func listenForRecentReactions() {
@@ -973,6 +1028,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     }
     if state.isConfigured {
       positionInitiallyIfNeeded()
+      showVisibleThreads()
       paginateIfNeeded(onlyIfUnderfilled: true)
     }
   }
@@ -1068,6 +1124,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   @objc func viewDidScroll(_ notification: Notification) {
     guard positionedInitially, !updatingTimelineItems, !tornDown else { return }
     closeReactionPicker()
+    showVisibleThreads()
     paginateIfNeeded()
   }
 
@@ -1273,6 +1330,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
       return change.changedIDs
     }
     positionInitiallyIfNeeded()
+    showVisibleThreads()
     paginateIfNeeded(onlyIfUnderfilled: true)
   }
 
@@ -1294,6 +1352,8 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
       updatingTimelineItems = false
       positionHoverOverlay()
       updateReactionPickerAnchor()
+      shownThreadRows = nil
+      showVisibleThreads()
     }
     NSAnimationContext.runAnimationGroup { context in
       context.duration = 0

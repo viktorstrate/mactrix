@@ -61,7 +61,7 @@ struct ChatJoinedRoom: View {
         do {
           try await Task.sleep(for: .seconds(1))
           Logger.viewCycle.debug("Mark room as read")
-          try await timeline.timeline?.markAsRead(receiptType: .read)
+          try await timeline.markAsRead()
         } catch is CancellationError {
           /* sleep cancelled */
         } catch {

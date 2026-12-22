@@ -41,6 +41,74 @@
         }
       }
     },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%lld replies" : {
+      "localizations" : {
+        "da" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld svar"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld svar"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Antwort"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Antworten"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reply"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld replies"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld unread" : {},
     "(edited)" : {
       "localizations" : {
@@ -560,6 +628,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Admins"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle"
           }
         }
       }
@@ -1446,6 +1530,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kopier link til besked"
+          }
+        }
+      }
+    },
+    "Could not load threads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke indlæse tråde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threads konnten nicht geladen werden"
           }
         }
       }
@@ -2543,6 +2643,22 @@
         }
       }
     },
+    "Filter threads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrer tråde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threads filtern"
+          }
+        }
+      }
+    },
     "Flags" : {
       "localizations" : {
         "da" : {
@@ -3501,6 +3617,22 @@
         }
       }
     },
+    "Load Older Threads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indlæs ældre tråde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere Threads laden"
+          }
+        }
+      }
+    },
     "Loading message..." : {
       "localizations" : {
         "da" : {
@@ -4219,6 +4351,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Raum ausgewählt"
+          }
+        }
+      }
+    },
+    "No threads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen tråde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Threads"
+          }
+        }
+      }
+    },
+    "No unread threads" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen ulæste tråde"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine ungelesenen Threads"
           }
         }
       }
@@ -5930,6 +6094,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Threads anzeigen"
+          }
+        }
+      }
+    },
+    "Show Threads, %lld unread" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis tråde, %lld ulæste"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threads anzeigen, %lld ungelesen"
+          }
+        }
+      }
+    },
+    "Show Threads, at least %lld unread" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis tråde, mindst %lld ulæste"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Threads anzeigen, mindestens %lld ungelesen"
           }
         }
       }
@@ -8242,6 +8438,22 @@
         }
       }
     },
+    "Unread" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ulæst"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungelesen"
+          }
+        }
+      }
+    },
     "Unread mentions: %llu" : {
       "localizations" : {
         "da" : {
@@ -8309,6 +8521,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Unsupported attachment (%1$@): %2$@"
+          }
+        }
+      }
+    },
+    "Unsupported message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Besked understøttes ikke"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht unterstützte Nachricht"
           }
         }
       }

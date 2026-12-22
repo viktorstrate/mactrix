@@ -10,6 +10,9 @@ public final class LiveRoom: Identifiable {
   public var typingUserIds: [String] = []
   public var members: [MatrixRustSDK.RoomMember] = []
 
+  /// The room's threads and which of them have unread replies. Loaded once something observes it.
+  @ObservationIgnored public private(set) lazy var threads = LiveThreadList(room: room)
+
   @ObservationIgnored private var typingHandle: TaskHandle?
   @ObservationIgnored private let roomSubscription: RoomSubscriptionToken
 
