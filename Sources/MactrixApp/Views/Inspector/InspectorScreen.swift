@@ -26,6 +26,7 @@ struct InspectorScreen: View {
     case .focusThread(threadTimeline: let thread):
       VStack(spacing: 0) {
         MactrixUI.ThreadTimelineHeader {
+          if windowState.returnToThreadList() { return }
           windowState.inspectorVisible = false
           Task {
             // Insert sleep to delay UI update until close animation finishes

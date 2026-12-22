@@ -172,6 +172,7 @@ final class MessageRowView: NSView {
     replyDetails: MatrixRustSDK.EmbeddedEventDetails?,
     onReplyClick: (() -> Void)?,
     onThreadClick: (() -> Void)?,
+    isThreadUnread: Bool,
     ownUserId: String?,
     onReactionClick: ((String) -> Void)?,
     roomMembers: [MatrixRustSDK.RoomMember],
@@ -195,7 +196,8 @@ final class MessageRowView: NSView {
     contentView.handleMatrixUri = handleMatrixUri
     contentView.configure(content: content, matrixClient: matrixClient)
     configureReply(details: replyDetails, onClick: onReplyClick)
-    configureThread(summary: content.threadSummary, onClick: onThreadClick)
+    configureThread(
+      summary: content.threadSummary, isUnread: isThreadUnread, onClick: onThreadClick)
     configureReactions(event.reactions, ownUserId: ownUserId, onClick: onReactionClick)
     configureReceipts(
       event.userReadReceipts, roomMembers: roomMembers, imageLoader: matrixClient,
@@ -227,7 +229,15 @@ final class MessageRowView: NSView {
     onSendStatusClick?(sendStatusButton)
   }
 
-  private func configureThread(summary: MatrixRustSDK.ThreadSummary?, onClick: (() -> Void)?) {
+  /// Updates only the mark for unread replies, without rebuilding or resizing the row.
+  func setThreadUnread(_ isUnread: Bool) {
+    guard let threadSummaryView, !threadSummaryView.isHidden else { return }
+    threadSummaryView.setUnread(isUnread)
+  }
+
+  private func configureThread(
+    summary: MatrixRustSDK.ThreadSummary?, isUnread: Bool, onClick: (() -> Void)?
+  ) {
     guard let summary else {
       threadSummaryView?.isHidden = true
       threadSummaryView?.onClick = nil
@@ -260,7 +270,7 @@ final class MessageRowView: NSView {
       }
     }
 
-    threadSummaryView?.configure(summary: summary)
+    threadSummaryView?.configure(summary: summary, isUnread: isUnread)
     threadSummaryView?.onClick = onClick
     threadSummaryView?.isHidden = false
     threadHeightConstraint?.constant = MessageThreadSummaryView.height(for: summary)

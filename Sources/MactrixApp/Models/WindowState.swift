@@ -164,6 +164,9 @@ public final class WindowState {
 
   public var inspectorContent: InspectorContent = .roomInfo
 
+  var threadListFilter: ThreadListFilter = .all
+  @ObservationIgnored private var threadOpenedFromList = false
+
   public var requestedVerification = false
 
   public var loginSheet: LoginSheet?
@@ -279,9 +282,17 @@ public final class WindowState {
   public func focusThread(rootEventId: String) {
     guard case .joinedRoom(timeline: let roomTimeline) = selectedScreen.content else { return }
 
+    threadOpenedFromList = inspectorVisible && inspectorContent == .roomThreads
     inspectorVisible = true
     inspectorContent = .focusThread(
       threadTimeline: LiveTimeline(room: roomTimeline.room, focusThread: rootEventId))
+  }
+
+  /// Goes back to the thread list if the open thread was selected there.
+  func returnToThreadList() -> Bool {
+    guard threadOpenedFromList, case .focusThread = inspectorContent else { return false }
+    inspectorContent = .roomThreads
+    return true
   }
 
   public func showRoomThreads() {
