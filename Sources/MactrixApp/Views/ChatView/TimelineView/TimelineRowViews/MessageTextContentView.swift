@@ -13,6 +13,8 @@ final class MessageTextContentView: NSView, MessageContentRowView {
   var onArrowKey: ((TimelineSelectionDirection) -> Void)?
 
   private let bodyText = MessageTextView()
+  /// The width at which the current text was fully laid out, or `nil` if it still has to be.
+  private var laidOutWidth: CGFloat?
 
   var cachedEditingView: MessageEditingView? = nil
   public var isEditing: Bool { cachedEditingView?.isEditing ?? false }
@@ -34,6 +36,22 @@ final class MessageTextContentView: NSView, MessageContentRowView {
     ])
   }
 
+  override func layout() {
+    super.layout()
+    layOutWholeText()
+  }
+
+  /// NSTextView only lays out the text near its viewport and estimates the rest. The row is as tall
+  /// as the full layout, so low estimates would draw a long message's end too high and leave a gap
+  /// below it. Lay out everything, so the text is drawn where it was measured.
+  private func layOutWholeText() {
+    let width = bodyText.frame.width
+    guard width > 0, laidOutWidth != width, let manager = bodyText.textLayoutManager else { return }
+    laidOutWidth = width
+    manager.ensureLayout(for: manager.documentRange)
+    manager.textViewportLayoutController.layoutViewport()
+  }
+
   func configure(content: MatrixRustSDK.MsgLikeContent, matrixClient: MatrixClient?) {
     setText(Self.attributedBody(for: content), matrixClient: matrixClient)
   }
@@ -48,6 +66,8 @@ final class MessageTextContentView: NSView, MessageContentRowView {
     let linked = LinkDetector.linkifyingBareURLs(in: text)
     let text = MentionText.replacingUserLinks(in: linked, imageLoader: matrixClient)
     bodyText.textStorage?.setAttributedString(text)
+    laidOutWidth = nil
+    needsLayout = true
     if let matrixClient {
       MentionAvatarLoader.shared(for: matrixClient).restoreAvatars(in: text)
     }
