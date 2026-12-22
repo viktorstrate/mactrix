@@ -82,9 +82,10 @@ The script builds the app and syncs the catalog with the strings found in the pa
   - [x] Show and add reactions
   - [x] Group timeline state items
   - [x] Show read receipts
-  - [ ] Attachments
-    - [x] Support file, image, video, gallery
-    - [ ] Support audio playback
+  - [x] Attachments
+    - [x] Send files, images, audio, video and galleries
+    - [x] Play audio and video in the timeline
+    - [x] Record, review and send voice messages
     - [x] Preview attachments
 - [ ] Rooms
   - [x] New room,

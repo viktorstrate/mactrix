@@ -143,8 +143,9 @@ extension MatrixNotifications {
               return String(localized: "Emote")
             case .image:
               return String(localized: "Image")
-            case .audio:
-              return String(localized: "Audio")
+            case .audio(let audio):
+              return audio.voice == nil
+                ? String(localized: "Audio") : String(localized: "Voice message")
             case .video:
               return String(localized: "Video")
             case .file:

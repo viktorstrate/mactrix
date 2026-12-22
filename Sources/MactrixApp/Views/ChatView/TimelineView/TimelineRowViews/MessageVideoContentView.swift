@@ -21,20 +21,19 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
   private let mediaView = NSView()
   private let thumbnailView = NSImageView()
   private let playButton = NSButton()
+  private let playback = MediaPlayback(isVideo: true)
   private var playerView: AVPlayerView?
   private let spinner = NSProgressIndicator()
   private let errorLabel = NSTextField(labelWithString: "")
+  private let durationLabel = NSTextField(labelWithString: "")
   private let captionView = MessageTextContentView()
   private var mediaWidthConstraint: NSLayoutConstraint!
   private var mediaHeightConstraint: NSLayoutConstraint!
   private var mediaBottomConstraint: NSLayoutConstraint!
   private var captionBottomConstraint: NSLayoutConstraint!
   private var videoContent: VideoMessageContent?
-  private var sourceURL: String?
-  private weak var matrixClient: MatrixClient?
-  private var fileHandle: MediaFileHandle?
+  private var thumbnailURL: String?
   private var thumbnailTask: Task<Void, Never>?
-  private var videoTask: Task<Void, Never>?
 
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
@@ -46,30 +45,41 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
     thumbnailView.imageScaling = .scaleProportionallyUpOrDown
 
     playButton.isBordered = false
-    playButton.image = NSImage(
-      systemSymbolName: "play.fill", accessibilityDescription: String(localized: "Play video"))?
-      .withSymbolConfiguration(.init(pointSize: 32, weight: .regular))
+    playButton.imagePosition = .imageOnly
     playButton.contentTintColor = .white
+    // Keep the white play symbol legible over light poster frames.
+    let shadow = NSShadow()
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.7)
+    shadow.shadowBlurRadius = 5
+    shadow.shadowOffset = .zero
+    playButton.shadow = shadow
     playButton.target = self
     playButton.action = #selector(playVideo)
-    playButton.toolTip = String(localized: "Play video")
+    playback.host = mediaView
+    playback.onChange = { [weak self] in self?.updateControls() }
 
     spinner.style = .spinning
     spinner.controlSize = .small
     spinner.isDisplayedWhenStopped = false
-    errorLabel.textColor = .systemRed
+    errorLabel.textColor = .white
     errorLabel.alignment = .center
-    errorLabel.isSelectable = true
-    errorLabel.usesSingleLineMode = false
-    errorLabel.lineBreakMode = .byWordWrapping
-    errorLabel.maximumNumberOfLines = 0
+    errorLabel.stringValue = String(localized: "Couldn’t play video")
+    errorLabel.lineBreakMode = .byTruncatingTail
     errorLabel.isHidden = true
+    durationLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+    durationLabel.alignment = .center
+    durationLabel.textColor = .white
+    for label in [durationLabel, errorLabel] {
+      label.wantsLayer = true
+      label.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.65).cgColor
+      label.layer?.cornerRadius = 4
+    }
 
     for view in [mediaView, captionView] {
       view.translatesAutoresizingMaskIntoConstraints = false
       addSubview(view)
     }
-    for view in [thumbnailView, playButton, spinner, errorLabel] {
+    for view in [thumbnailView, spinner, errorLabel, durationLabel, playButton] {
       view.translatesAutoresizingMaskIntoConstraints = false
       mediaView.addSubview(view)
     }
@@ -97,7 +107,9 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
       spinner.centerYAnchor.constraint(equalTo: mediaView.centerYAnchor),
       errorLabel.leadingAnchor.constraint(equalTo: mediaView.leadingAnchor),
       errorLabel.trailingAnchor.constraint(equalTo: mediaView.trailingAnchor),
-      errorLabel.centerYAnchor.constraint(equalTo: mediaView.centerYAnchor),
+      errorLabel.bottomAnchor.constraint(equalTo: mediaView.bottomAnchor),
+      durationLabel.bottomAnchor.constraint(equalTo: mediaView.bottomAnchor, constant: -6),
+      durationLabel.trailingAnchor.constraint(equalTo: mediaView.trailingAnchor, constant: -6),
       captionView.leadingAnchor.constraint(equalTo: leadingAnchor),
       captionView.trailingAnchor.constraint(equalTo: trailingAnchor),
       captionView.topAnchor.constraint(equalTo: mediaView.bottomAnchor, constant: 10),
@@ -122,7 +134,9 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
 
   func configure(video: VideoMessageContent, matrixClient: MatrixClient?) {
     videoContent = video
-    self.matrixClient = matrixClient
+    playback.source = matrixClient?.client.map { .remote(MessageDownloadAttachment(video), $0) }
+    durationLabel.stringValue = " \(MediaDuration.length(video.info?.duration)) "
+    updateControls()
     let hasCaption =
       captionView.isEditing || video.caption?.isEmpty == false || video.formattedCaption != nil
     captionView.isHidden = !hasCaption
@@ -134,23 +148,7 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
       updateMediaSize(for: video, width: bounds.width)
     }
 
-    let url = video.source.url()
-    guard sourceURL != url else { return }
-    thumbnailTask?.cancel()
-    videoTask?.cancel()
-    thumbnailTask = nil
-    videoTask = nil
-    sourceURL = url
-    playerView?.player?.pause()
-    playerView?.player = nil
-    playerView?.isHidden = true
-    fileHandle = nil
-    spinner.stopAnimation(nil)
-    errorLabel.isHidden = true
-    playButton.isHidden = false
-    playButton.isEnabled = true
-    thumbnailView.image = nil
-    loadThumbnail(for: video, from: matrixClient)
+    updateThumbnail(video.info?.thumbnailSource, from: matrixClient)
   }
 
   func configureEditing(_ state: MessageEditState?) {
@@ -214,73 +212,78 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
     return CGSize(width: mediaWidth, height: mediaWidth / ratio)
   }
 
-  private func loadThumbnail(for video: VideoMessageContent, from client: MatrixClient?) {
-    guard let source = video.info?.thumbnailSource, let client else { return }
-    let url = video.source.url()
-    if let cached = client.cachedImage(matrixUrl: source.url(), size: nil) {
+  private func updateThumbnail(_ source: MediaSource?, from client: MatrixClient?) {
+    let url = source?.url()
+    guard thumbnailURL != url else { return }
+    thumbnailTask?.cancel()
+    thumbnailTask = nil
+    thumbnailURL = nil
+    thumbnailView.image = nil
+    guard let source, let url, let client, let sdk = client.client else { return }
+    thumbnailURL = url
+    if let cached = client.cachedImage(matrixUrl: url, size: nil) {
       thumbnailView.image = cached
       return
     }
     thumbnailTask = Task { [weak self] in
       do {
-        let data = try await client.client.getMediaContent(
+        try Task.checkCancellation()
+        let data = try await sdk.getMediaContent(
           mediaSource: source, progressWatcher: nil)
         try Task.checkCancellation()
         let image = try await data.toOrientedImage(contentType: data.computeMimeType())
         try Task.checkCancellation()
-        MatrixClient.setCachedImage(image, forKey: NSString(string: source.url()))
-        guard let self, self.sourceURL == url else { return }
+        MatrixClient.setCachedImage(image, forKey: NSString(string: url))
+        guard let self, self.thumbnailURL == url else { return }
         self.thumbnailView.image = image
         self.thumbnailTask = nil
       } catch is CancellationError {
         return
       } catch {
-        guard let self, self.sourceURL == url else { return }
+        guard let self, !Task.isCancelled, self.thumbnailURL == url else { return }
         Logger.viewCycle.error("Failed to load video thumbnail: \(error)")
         self.thumbnailTask = nil
       }
     }
   }
 
-  @objc private func playVideo() {
-    guard let videoContent, let matrixClient else { return }
-    let url = videoContent.source.url()
-    playButton.isEnabled = false
-    spinner.startAnimation(nil)
-    videoTask?.cancel()
-    videoTask = Task { [weak self] in
-      do {
-        let handle = try await matrixClient.client.getMediaFile(
-          mediaSource: videoContent.source,
-          filename: videoContent.filename,
-          mimeType: videoContent.info?.mimetype ?? "",
-          useCache: true,
-          tempDir: NSTemporaryDirectory(),
-          progressWatcher: nil
-        )
-        try Task.checkCancellation()
-        let path = try handle.path()
-        guard let self, self.sourceURL == url else { return }
-        self.fileHandle = handle
-        let player = AVPlayer(url: URL(filePath: path, directoryHint: .notDirectory))
-        let playerView = self.preparePlayerView()
-        playerView.player = player
-        playerView.isHidden = false
-        self.playButton.isHidden = true
-        self.spinner.stopAnimation(nil)
-        self.videoTask = nil
-        player.play()
-      } catch is CancellationError {
-        return
-      } catch {
-        guard let self, self.sourceURL == url else { return }
-        self.spinner.stopAnimation(nil)
-        self.playButton.isEnabled = true
-        self.errorLabel.stringValue = error.localizedDescription
-        self.errorLabel.isHidden = false
-        self.videoTask = nil
-      }
+  @objc private func playVideo() { playback.togglePlayback() }
+
+  private func updateControls() {
+    let ready = playback.state == .playing || playback.state == .paused
+    let failed = playback.state == .failed
+    playButton.isHidden = ready
+    playButton.isEnabled = playback.source != nil
+    errorLabel.isHidden = !failed
+    durationLabel.isHidden = ready || failed || videoContent?.info?.duration == nil
+    if ready, playback.player != nil {
+      let view = preparePlayerView()
+      if view.player !== playback.player { view.player = playback.player }
+      view.isHidden = false
+    } else {
+      playerView?.player = nil
+      playerView?.isHidden = true
     }
+    let label: String
+    if playback.state == .loading {
+      label = String(localized: "Cancel playback")
+      playButton.image = nil
+      spinner.startAnimation(nil)
+    } else {
+      spinner.stopAnimation(nil)
+      label = failed ? String(localized: "Retry video playback") : String(localized: "Play video")
+      playButton.image = NSImage(
+        systemSymbolName: failed ? "arrow.clockwise.circle.fill" : "play.circle.fill",
+        accessibilityDescription: label)?
+        .withSymbolConfiguration(.init(pointSize: 36, weight: .regular))
+    }
+    playButton.toolTip = label
+    playButton.setAccessibilityLabel(label)
+  }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if window == nil { playback.reset() }
   }
 
   private func preparePlayerView() -> AVPlayerView {
@@ -306,26 +309,14 @@ final class MessageVideoContentView: NSView, MessageContentRowView {
 
   func resetMedia() {
     thumbnailTask?.cancel()
-    videoTask?.cancel()
     thumbnailTask = nil
-    videoTask = nil
-    playerView?.player?.pause()
-    playerView?.player = nil
-    playerView?.isHidden = true
-    fileHandle = nil
-    sourceURL = nil
+    playback.source = nil
+    thumbnailURL = nil
     videoContent = nil
-    matrixClient = nil
     thumbnailView.image = nil
-    spinner.stopAnimation(nil)
   }
 
-  @MainActor
-  deinit {
-    thumbnailTask?.cancel()
-    videoTask?.cancel()
-    playerView?.player?.pause()
-  }
+  deinit { thumbnailTask?.cancel() }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) {

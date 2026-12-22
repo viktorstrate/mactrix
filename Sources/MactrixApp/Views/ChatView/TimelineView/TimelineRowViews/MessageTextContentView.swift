@@ -153,25 +153,13 @@ final class MessageTextContentView: NSView, MessageContentRowView {
           return result
         }
         return plain(String(localized: "Emote: \(emote.body)"))
-      case .audio(let audio):
-        if let formatted = audio.formattedCaption, formatted.format == .html {
-          let result = NSMutableAttributedString(
-            attributedString: plain(String(localized: "Audio: ")))
-          result.append(attributedCaption(audio.caption, formatted: formatted))
-          result.append(plain(" \(audio.filename)"))
-          return result
-        }
-        return plain(
-          String(
-            localized:
-              "Audio: \(audio.caption ?? String(localized: "no caption")) \(audio.filename)"))
       case .gallery(let gallery):
         return plain(String(localized: "Gallery: \(gallery.body)"))
       case .location(let location):
         return plain(String(localized: "Location: \(location.body) \(location.geoUri)"))
       case .other(let msgtype, let body):
         return plain(String(localized: "Other: \(msgtype) \(body)"))
-      case .image, .video, .file:
+      case .image, .video, .audio, .file:
         return NSAttributedString()
       }
     case .sticker(let body, info: _, source: _):

@@ -338,6 +338,11 @@ extension MatrixRustSDK.MsgLikeKind {
   public var userInterfaceText: String {
     switch self {
     case .message(let content):
+      if case .audio(let audio) = content.msgType, audio.voice != nil,
+        audio.caption?.isEmpty != false
+      {
+        return String(localized: "Voice message")
+      }
       return content.body
     case .sticker(let body, info: _, source: _):
       return String(localized: "Sticker: \(body)")

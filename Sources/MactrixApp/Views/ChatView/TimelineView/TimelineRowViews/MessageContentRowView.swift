@@ -29,12 +29,15 @@ protocol MessageMediaPreviewContentView: MessageContentRowView {
   case text
   case image
   case video
+  case audio
   case file
   case gallery
 
   init(content: MatrixRustSDK.MsgLikeContent) {
     if case .message(let message) = content.kind, case .gallery = message.msgType {
       self = .gallery
+    } else if case .message(let message) = content.kind, case .audio = message.msgType {
+      self = .audio
     } else if MessageImageContentView.supports(content: content) {
       self = .image
     } else if MessageVideoContentView.supports(content: content) {
@@ -51,6 +54,7 @@ protocol MessageMediaPreviewContentView: MessageContentRowView {
     case .text: .init("message.text")
     case .image: .init("message.image")
     case .video: .init("message.video")
+    case .audio: .init("message.audio")
     case .file: .init("message.file")
     case .gallery: .init("message.gallery")
     }
@@ -62,6 +66,7 @@ protocol MessageMediaPreviewContentView: MessageContentRowView {
     case .text: contentView = MessageTextContentView()
     case .image: contentView = MessageImageContentView()
     case .video: contentView = MessageVideoContentView()
+    case .audio: contentView = MessageAudioContentView()
     case .file: contentView = MessageFileContentView()
     case .gallery: contentView = MessageGalleryContentView()
     }

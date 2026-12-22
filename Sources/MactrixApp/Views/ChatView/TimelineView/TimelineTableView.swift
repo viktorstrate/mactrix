@@ -107,8 +107,6 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
   let windowState: WindowState
   private var actionTasks: [UUID: Task<Void, Never>] = [:]
 
-  private var dataSource: NSTableViewDiffableDataSource<TimelineSection, TimelineUniqueId>?
-
   let scrollView = NSScrollView()
   let tableView = TimelineTableView()
   private lazy var documentView = TimelineDocumentView(
@@ -249,7 +247,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
 
     oldWidth = tableView.frame.width
 
-    dataSource = .init(tableView: tableView) { [weak self] tableView, _, row, _ in
+    tableView.setCellProvider { [weak self] tableView, _, row, _ in
       guard let self else { return NSView() }
 
       let item = self.timelineItems[row]
@@ -1202,11 +1200,6 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     fatalError("init(coder:) is not available")
   }
 
-  enum TimelineSection {
-    case main
-    // case typingIndicator
-  }
-
   private func readingAnchorCandidates() -> [ReadingAnchor] {
     let clipView = scrollView.contentView
     guard !documentView.shouldFollowBottom else { return [] }
@@ -1343,10 +1336,7 @@ class TimelineViewController: NSViewController, LiveTimelineFocusDelegate, LiveT
     let structureChanged = oldIDs != newIDs
 
     if structureChanged {
-      var snapshot = NSDiffableDataSourceSnapshot<TimelineSection, TimelineUniqueId>()
-      snapshot.appendSections([.main])
-      snapshot.appendItems(newIDs.map { TimelineUniqueId(id: $0) }, toSection: .main)
-      dataSource?.apply(snapshot, animatingDifferences: false)
+      tableView.applyRowIDs(newIDs)
       if let selectedId, let row = newIDs.firstIndex(of: selectedId) {
         tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
       } else {
@@ -1655,6 +1645,7 @@ extension TimelineViewController {
     case .emote(let emote): return emote.body
     case .image(let image): return image.caption ?? ""
     case .video(let video): return video.caption ?? ""
+    case .audio(let audio): return audio.caption ?? ""
     case .file(let file): return file.caption ?? ""
     case .gallery(let gallery): return gallery.body
     default: return nil
@@ -1766,8 +1757,26 @@ extension TimelineViewController {
 /// A conventional top-down table. Only passive updates opt into bottom-following;
 /// user-driven row expansion deliberately leaves the scroll offset alone.
 class TimelineTableView: NSTableView {
+  enum Section { case main }
+  typealias RowDataSource = NSTableViewDiffableDataSource<Section, String>
+  private var rowDataSource: RowDataSource?
+
   var onLayout: (() -> Void)?
   var onArrowKey: ((TimelineSelectionDirection) -> Void)?
+
+  func setCellProvider(_ provider: @escaping RowDataSource.CellProvider) {
+    rowDataSource = RowDataSource(tableView: self, cellProvider: provider)
+    rowDataSource?.defaultRowAnimation = []
+  }
+
+  func applyRowIDs(_ ids: [String]) {
+    var snapshot = NSDiffableDataSourceSnapshot<Section, String>()
+    snapshot.appendSections([.main])
+    snapshot.appendItems(ids, toSection: .main)
+    // A full reload detaches unchanged players. Diff visible rows without animations,
+    // but avoid scheduling a transition on a table with no window to complete it.
+    rowDataSource?.apply(snapshot, animatingDifferences: window != nil && numberOfRows > 0)
+  }
 
   func withBottomFollowing(_ update: () -> Void) {
     let followBottom =

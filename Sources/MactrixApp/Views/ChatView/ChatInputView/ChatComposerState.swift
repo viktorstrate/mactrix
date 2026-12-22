@@ -1,5 +1,4 @@
 import Foundation
-import MatrixIntegration
 import MatrixRustSDK
 import OSLog
 
@@ -26,6 +25,7 @@ struct ComposerSubmissionSnapshot {
   let mentionedUserIDs: [String]
   let replyEventIdentifier: String?
   let attachments: [ComposerAttachment]
+  let voiceMessage: RecordedVoiceMessage?
 }
 
 @MainActor @Observable
@@ -36,13 +36,19 @@ final class ChatComposerState {
   private(set) var reply: ComposerStateReply?
   private(set) var attachments: [ComposerAttachment] = []
   private(set) var isDraftLoaded = false
-  private var isDraftRestoring = false
   private(set) var draftRevision = 0
+  @ObservationIgnored private var savedDraftRevision = 0
   private(set) var focusRequest = 0
   private(set) var isSending = false
 
   var canSend: Bool {
     !text.isEmpty || !attachments.isEmpty
+  }
+
+  var hasDraftContent: Bool { canSend || reply != nil }
+
+  var hasUnsavedDraft: Bool {
+    draftRevision != savedDraftRevision
   }
 
   func beginReply(to event: EventTimelineItem) {
@@ -69,13 +75,13 @@ final class ChatComposerState {
 
   func addAttachments(_ newAttachments: [ComposerAttachment]) {
     var identities = Set(attachments.map(\.deduplicationIdentity))
+    var retainedURLs = Set(attachments.map(\.sourceURL))
     var uniqueAttachments: [ComposerAttachment] = []
     for candidate in newAttachments {
       if identities.insert(candidate.deduplicationIdentity).inserted {
         uniqueAttachments.append(candidate)
-      } else if !(attachments + uniqueAttachments).contains(where: {
-        $0.sourceURL == candidate.sourceURL
-      }) {
+        retainedURLs.insert(candidate.sourceURL)
+      } else if !retainedURLs.contains(candidate.sourceURL) {
         cleanupIfOwned(candidate)
       }
     }
@@ -95,101 +101,89 @@ final class ChatComposerState {
     focusRequest += 1
   }
 
-  func captureSubmission(content: ComposerTextContent) -> ComposerSubmissionSnapshot {
-    ComposerSubmissionSnapshot(
+  func captureSubmission(content: ComposerTextContent, voiceMessage: RecordedVoiceMessage? = nil)
+    -> ComposerSubmissionSnapshot
+  {
+    if let voiceMessage {
+      return ComposerSubmissionSnapshot(
+        text: "", mentionedUserIDs: [], replyEventIdentifier: reply?.eventId,
+        attachments: [voiceMessage.attachment], voiceMessage: voiceMessage)
+    }
+    return ComposerSubmissionSnapshot(
       text: content.markdown,
       mentionedUserIDs: content.mentionedUserIDs,
       replyEventIdentifier: reply?.eventId,
       attachments: attachments,
+      voiceMessage: nil,
     )
   }
 
-  func sendMessage(timeline: Timeline, snapshot: ComposerSubmissionSnapshot) async {
-    guard !isSending else { return }
+  /// Claims the composer before returning, so pressing Return twice can't send twice.
+  /// The task keeps the composer and its files alive if the room closes during the send.
+  /// `onFinish` runs before another submission can start.
+  func submit(
+    timeline: Timeline, snapshot: ComposerSubmissionSnapshot,
+    onFinish: @escaping @MainActor (Error?) -> Void
+  ) -> Task<Void, Never>? {
+    guard !isSending, !snapshot.text.isEmpty || !snapshot.attachments.isEmpty else { return nil }
     isSending = true
-    defer { isSending = false }
+    return Task {
+      var failure: Error?
+      do {
+        try await send(snapshot, timeline: timeline)
+        finishSending(snapshot: snapshot)
+      } catch {
+        failure = error
+      }
+      isSending = false
+      onFinish(failure)
+    }
+  }
 
+  private func send(_ snapshot: ComposerSubmissionSnapshot, timeline: Timeline) async throws {
     let mentions = Mentions(userIds: snapshot.mentionedUserIDs, room: false)
 
     switch snapshot.attachments.count {
     case 0:
-      guard !snapshot.text.isEmpty else { return }
-      do {
-        let message = messageEventContentFromMarkdown(md: snapshot.text)
-          .withMentions(mentions: mentions)
+      let message = messageEventContentFromMarkdown(md: snapshot.text)
+        .withMentions(mentions: mentions)
 
-        if let replyID = snapshot.replyEventIdentifier {
-          _ = try await timeline.sendReply(msg: message, eventId: replyID)
-        } else {
-          _ = try await timeline.send(msg: message)
-        }
-        finishSending(snapshot: snapshot)
-      } catch {
-        Logger.viewCycle.error("failed to send message: \(error)")
+      if let replyID = snapshot.replyEventIdentifier {
+        _ = try await timeline.sendReply(msg: message, eventId: replyID)
+      } else {
+        _ = try await timeline.send(msg: message)
       }
 
     case 1:
-      guard let attachment = snapshot.attachments.first else { return }
-      do {
-        let upload = try await ComposerMediaPreparation.prepare(
-          attachment: attachment, caption: snapshot.text, replyID: snapshot.replyEventIdentifier,
-          mentions: mentions)
-        let joinHandle: SendAttachmentJoinHandle
-        switch upload.media {
-        case .image(let info, let thumbnailSource):
-          joinHandle = try timeline.sendImage(
-            params: upload.parameters, thumbnailSource: thumbnailSource, imageInfo: info)
-        case .video(let info, let thumbnailSource):
-          joinHandle = try timeline.sendVideo(
-            params: upload.parameters, thumbnailSource: thumbnailSource, videoInfo: info)
-        case .audio(let info):
-          joinHandle = try timeline.sendAudio(params: upload.parameters, audioInfo: info)
-        case .file(let info):
-          joinHandle = try timeline.sendFile(params: upload.parameters, fileInfo: info)
-        }
+      let upload = try await ComposerMediaPreparation.prepare(
+        attachment: snapshot.attachments[0], caption: snapshot.text,
+        replyID: snapshot.replyEventIdentifier,
+        mentions: mentions, voiceWaveform: snapshot.voiceMessage?.waveform)
+      let joinHandle = try timeline.sendAttachment(
+        params: upload.parameters, attachment: upload.media)
 
-        try await joinHandle.join()
-        finishSending(snapshot: snapshot, cleanupAttachments: true)
-      } catch {
-        Logger.composerView.error(
-          "failed to enqueue attachment \(attachment.filename): \(error)")
-      }
+      try await joinHandle.join()
 
     default:
-      do {
-        let preparedAttachments = try await withThrowingTaskGroup { group in
-          for (i, attachment) in snapshot.attachments.enumerated() {
-            group.addTask {
-              let prepared = try await ComposerMediaPreparation.prepare(
-                attachment: attachment, caption: "", replyID: nil
-              )
-              return (i, prepared)
-            }
-          }
-
-          var result = Array<GalleryItemInfo?>.init(
-            repeating: nil, count: snapshot.attachments.count)
-          for try await (i, prepared) in group {
-            result[i] = prepared.asGalleryItemInfo
-          }
-          return result.compactMap { $0 }
-        }
-
-        let joinHandle = try timeline.sendGallery(
-          params: GalleryUploadParameters(
-            caption: snapshot.text,
-            formattedCaption: nil,
-            mentions: mentions,
-            inReplyTo: snapshot.replyEventIdentifier,
-          ),
-          itemInfos: preparedAttachments,
-        )
-
-        try await joinHandle.join()
-        finishSending(snapshot: snapshot, cleanupAttachments: true)
-      } catch {
-        Logger.composerView.error("failed to enqueue attachments: \(error)")
+      // Prepare in selection order, encoding only one video thumbnail at a time.
+      var preparedAttachments: [GalleryItemInfo] = []
+      for attachment in snapshot.attachments {
+        let upload = try await ComposerMediaPreparation.prepare(
+          attachment: attachment, caption: "", replyID: nil)
+        preparedAttachments.append(try upload.asGalleryItemInfo)
       }
+
+      let joinHandle = try timeline.sendGallery(
+        params: GalleryUploadParameters(
+          caption: snapshot.text,
+          formattedCaption: nil,
+          mentions: mentions,
+          inReplyTo: snapshot.replyEventIdentifier,
+        ),
+        itemInfos: preparedAttachments,
+      )
+
+      try await joinHandle.join()
     }
   }
 
@@ -198,7 +192,7 @@ final class ChatComposerState {
   func finishSending(
     snapshot: ComposerSubmissionSnapshot, cleanupAttachments: Bool = true
   ) {
-    if text == snapshot.text {
+    if !text.isEmpty, text == snapshot.text {
       text = ""
     }
     if reply?.eventId == snapshot.replyEventIdentifier {
@@ -216,13 +210,15 @@ final class ChatComposerState {
     }
   }
 
-  func saveDraft(room: Room, timeline: LiveTimeline) async {
-    guard isDraftLoaded else { return }  // avoid overwriting a draft before restoration
+  func saveDraft(room: Room, threadRoot: String?) async {
+    guard isDraftLoaded, hasUnsavedDraft else { return }
+    let revision = draftRevision
 
-    if text.isEmpty, reply == nil, attachments.isEmpty {
+    if !hasDraftContent {
       Logger.viewCycle.debug("clearing draft")
       do {
-        try await room.clearComposerDraft(threadRoot: timeline.focusedThreadId)
+        try await room.clearComposerDraft(threadRoot: threadRoot)
+        savedDraftRevision = revision
       } catch {
         Logger.viewCycle.error("failed to clear draft: \(error)")
       }
@@ -242,64 +238,61 @@ final class ChatComposerState {
       attachments: attachments.map(\.draftAttachment)
     )
     do {
-      try await room.saveComposerDraft(draft: draft, threadRoot: timeline.focusedThreadId)
+      try await room.saveComposerDraft(draft: draft, threadRoot: threadRoot)
+      savedDraftRevision = revision
     } catch {
       Logger.viewCycle.error("failed save draft: \(error)")
     }
   }
 
-  func loadDraft(room: Room, timeline: LiveTimeline) async {
-    guard let innerTimeline = timeline.timeline else { return }
-    guard beginDraftRestoration() else { return }
-
+  func loadDraft(room: Room, threadRoot: String?, timeline: Timeline) async {
+    guard !isDraftLoaded else { return }
+    defer { if !Task.isCancelled { isDraftLoaded = true } }
+    let draft: ComposerDraft
     do {
-      guard let draft = try await room.loadComposerDraft(threadRoot: timeline.focusedThreadId)
-      else {
-        completeDraftRestoration()
-        return
-      }
-      text = draft.plainText
-      switch draft.draftType {
-      case .reply(let eventId):
-        restoreReply(eventId: eventId)
-        do {
-          let item = try await innerTimeline.getEventTimelineItemByEventId(eventId: eventId)
-          if case .unresolved(let currentId) = reply, currentId == eventId,
-            item.eventOrTransactionId.id == eventId
-          {
-            restoreReply(to: item)
-          }
-        } catch {
-          Logger.viewCycle.error("failed to resolve reply target: \(error)")
-        }
-      case .newMessage, .edit:
-        break
-      }
-
-      var discardedAttachment = false
-      for draftAttachment in draft.attachments {
-        let attachmentCount = attachments.count
-        do {
-          let attachment = try await ComposerAttachment.restoreDraftAttachment(draftAttachment)
-          addAttachments([attachment])
-          if attachments.count == attachmentCount {
-            discardedAttachment = true  // duplicate entries are saved only once
-            if attachment.storageOwnership == .appOwnedTemporaryFile {
-              try? ComposerAttachmentImporter.cleanupTemporaryAttachment(attachment)
-            }
-          }
-        } catch {
-          discardedAttachment = true
-          Logger.composerView.warning("Discarding unavailable draft attachment: \(error)")
-        }
-      }
-      completeDraftRestoration()
-      if discardedAttachment {
-        await saveDraft(room: room, timeline: timeline)
-      }
+      guard let loaded = try await room.loadComposerDraft(threadRoot: threadRoot),
+        !Task.isCancelled
+      else { return }
+      draft = loaded
     } catch {
       Logger.viewCycle.error("failed to load draft: \(error)")
-      completeDraftRestoration()
+      return
+    }
+
+    var restoredReply: ComposerStateReply?
+    if case .reply(let id) = draft.draftType, !hasUnsavedDraft {
+      if let item = try? await timeline.getEventTimelineItemByEventId(eventId: id),
+        item.eventOrTransactionId.id == id
+      {
+        restoredReply = .resolved(item)
+      } else {
+        restoredReply = .unresolved(eventId: id)
+      }
+    }
+
+    var restored: [ComposerAttachment] = []
+    for item in draft.attachments {
+      if Task.isCancelled { break }
+      do {
+        restored.append(try await ComposerAttachment.restoreDraftAttachment(item))
+      } catch {
+        if Task.isCancelled { break }
+        Logger.composerView.warning("Discarding unavailable draft attachment: \(error)")
+      }
+    }
+    guard !Task.isCancelled else {
+      restored.forEach(cleanupIfOwned)
+      return
+    }
+
+    // Publish the draft together. The timeline can change the reply while files load.
+    let edited = hasUnsavedDraft
+    if !edited { reply = restoredReply }
+    if text.isEmpty { text = draft.plainText }
+    addAttachments(restored)
+    // Missing or duplicate attachments need one write to reconcile the SDK's copy.
+    if !edited, attachments.count == draft.attachments.count {
+      savedDraftRevision = draftRevision
     }
   }
 
@@ -313,20 +306,12 @@ final class ChatComposerState {
     removedAttachments.forEach(cleanupIfOwned)
   }
 
-  /// Starts a single draft restoration. Returns false while another restoration is in progress.
-  private func beginDraftRestoration() -> Bool {
-    guard !isDraftLoaded, !isDraftRestoring else { return false }
-    isDraftRestoring = true
-    return true
-  }
-
-  private func completeDraftRestoration() {
-    isDraftRestoring = false
-    isDraftLoaded = true
-  }
-
   private func cleanupIfOwned(_ attachment: ComposerAttachment) {
     guard attachment.storageOwnership == .appOwnedTemporaryFile else { return }
     try? ComposerAttachmentImporter.cleanupTemporaryAttachment(attachment)
   }
+
+  // Saved drafts have their own bytes in the SDK's store. Don't leave large
+  // working copies on disk once the composer and its pending tasks are gone.
+  isolated deinit { attachments.forEach(cleanupIfOwned) }
 }

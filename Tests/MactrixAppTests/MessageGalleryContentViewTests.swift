@@ -96,14 +96,14 @@ struct MessageGalleryContentViewTests {
     #expect(view.subviews.count == 1)
   }
 
-  @Test func audioFallbackPreservesCaptionAndUnsupportedItemsRemainVisible() throws {
+  @Test func audioPlayerPreservesCaptionAndUnsupportedItemsRemainVisible() throws {
     let audio = AudioMessageContent(
       filename: "audio.ogg", caption: "Audio caption", formattedCaption: nil,
       source: try MediaSource.fromUrl(url: "mxc://example.org/audio"), info: nil,
       audio: nil, voice: nil)
     let attachment = MessageAttachmentContent(item: .audio(content: audio))
-    #expect(attachment.view is MessageFileContentView)
-    #expect(attachment.height(for: .audio(content: audio), width: 200) > 36)
+    #expect(attachment.view is MessageAudioContentView)
+    #expect(attachment.height(for: .audio(content: audio), width: 200) > AudioPlayerView.rowHeight)
     let unknown = GalleryItemType.other(itemtype: "custom", body: "Unknown attachment")
     #expect(MessageAttachmentContent(item: unknown).height(for: unknown, width: 200) > 0)
   }
