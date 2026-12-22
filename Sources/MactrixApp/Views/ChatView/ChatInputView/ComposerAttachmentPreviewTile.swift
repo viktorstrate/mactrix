@@ -10,12 +10,16 @@ final class ComposerAttachmentPreviewTile: NSView {
   static let sideLength: CGFloat = 72
   static let height: CGFloat = 90
 
-  private(set) var attachment: ComposerAttachment
+  let attachment: ComposerAttachment
   var onRemove: (() -> Void)?
   var onPreview: (() -> Void)?
 
   private let previewButton = AttachmentPreviewButton()
   private let removeButton = NSButton()
+  var isRemovalEnabled: Bool {
+    get { removeButton.isEnabled }
+    set { removeButton.isEnabled = newValue }
+  }
   private let filenameLabel = NSTextField(labelWithString: "")
 
   override var isFlipped: Bool { true }
@@ -52,7 +56,7 @@ final class ComposerAttachmentPreviewTile: NSView {
     filenameLabel.cell?.isScrollable = false
     addSubview(filenameLabel)
 
-    update(attachment: attachment)
+    configurePreview()
     unregisterAttachmentDragTypes(in: self)
   }
 
@@ -73,13 +77,15 @@ final class ComposerAttachmentPreviewTile: NSView {
     }
   }
 
-  func update(attachment: ComposerAttachment) {
-    self.attachment = attachment
-    previewButton.previewImage = attachment.preview
+  private func configurePreview() {
+    previewButton.kind = attachment.kind
     previewButton.usesThumbnail = attachment.usesThumbnail
-    previewButton.fileIcon = NSWorkspace.shared.icon(for: attachment.contentType)
-    previewButton.isVideo = attachment.kind == .video
-    previewButton.needsDisplay = true
+    if attachment.kind != .audio {
+      previewButton.previewImage =
+        attachment.usesThumbnail
+        ? attachment.preview : NSWorkspace.shared.icon(for: attachment.contentType)
+    }
+    previewButton.duration = attachment.duration.map { MediaDuration.length($0) }
     filenameLabel.stringValue = attachment.filename
     filenameLabel.toolTip = attachment.filename
     // The preview button already exposes the filename to assistive technology.
@@ -87,10 +93,10 @@ final class ComposerAttachmentPreviewTile: NSView {
 
     let typeDescription: String
     switch attachment.kind {
-    case .image: typeDescription = "image"
-    case .video: typeDescription = "video"
-    case .audio: typeDescription = "audio"
-    case .file: typeDescription = "file"
+    case .image: typeDescription = String(localized: "Image")
+    case .video: typeDescription = String(localized: "Video")
+    case .audio: typeDescription = String(localized: "Audio")
+    case .file: typeDescription = String(localized: "File")
     }
     let tooltip: String
     if let byteCount = attachment.byteCount {
@@ -99,7 +105,8 @@ final class ComposerAttachmentPreviewTile: NSView {
       tooltip = attachment.filename
     }
     previewButton.toolTip = tooltip
-    previewButton.setAccessibilityLabel("\(attachment.filename), \(typeDescription), \(tooltip)")
+    previewButton.setAccessibilityLabel(
+      [typeDescription, tooltip, previewButton.duration].compactMap { $0 }.joined(separator: ", "))
     previewButton.setAccessibilityHelp(String(localized: "Open in Quick Look"))
     removeButton.toolTip = String(localized: "Remove \(attachment.filename)")
     removeButton.setAccessibilityLabel(String(localized: "Remove \(attachment.filename)"))
@@ -112,16 +119,24 @@ final class ComposerAttachmentPreviewTile: NSView {
 
 private final class AttachmentPreviewButton: NSButton {
   var previewImage: NSImage?
-  var fileIcon: NSImage?
+  var kind: ComposerAttachment.Kind = .file
   var usesThumbnail = false
-  var isVideo = false
+  var duration: String?
 
   override func draw(_ dirtyRect: NSRect) {
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSBezierPath(roundedRect: bounds, xRadius: 8, yRadius: 8).addClip()
 
-    if let image = usesThumbnail ? previewImage : fileIcon,
+    if kind == .audio {
+      NSColor.controlAccentColor.withAlphaComponent(isHighlighted ? 0.22 : 0.1).setFill()
+      bounds.fill()
+      NSImage(systemSymbolName: "waveform", accessibilityDescription: nil)?
+        .withSymbolConfiguration(.init(paletteColors: [.controlAccentColor]))?
+        .draw(
+          in: NSRect(x: bounds.midX - 16, y: bounds.midY - 16, width: 32, height: 28),
+          from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    } else if let image = previewImage,
       image.size.width > 0, image.size.height > 0
     {
       let widthScale = bounds.width / image.size.width
@@ -136,15 +151,31 @@ private final class AttachmentPreviewButton: NSButton {
         respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
     }
 
-    if isVideo {
+    if kind == .video {
       let overlay = NSRect(x: bounds.midX - 16, y: bounds.midY - 16, width: 32, height: 32)
-      NSColor.black.withAlphaComponent(0.45).setFill()
-      NSBezierPath(ovalIn: overlay.insetBy(dx: 2, dy: 2)).fill()
-      NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: nil)?
+      NSColor.black.withAlphaComponent(0.6).setFill()
+      NSBezierPath(ovalIn: overlay).fill()
+      NSImage(systemSymbolName: "play.fill", accessibilityDescription: nil)?
         .withSymbolConfiguration(.init(paletteColors: [.white]))?
         .draw(
-          in: overlay, from: .zero, operation: .sourceOver, fraction: 1,
+          in: overlay.insetBy(dx: 9, dy: 8).offsetBy(dx: 1, dy: 0),
+          from: .zero, operation: .sourceOver, fraction: 1,
           respectFlipped: true, hints: nil)
+    }
+    if let duration {
+      let label = NSAttributedString(
+        string: duration,
+        attributes: [
+          .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium),
+          .foregroundColor: NSColor.white,
+        ])
+      let size = label.size()
+      let badge = NSRect(
+        x: bounds.maxX - size.width - 11, y: bounds.maxY - size.height - 6,
+        width: size.width + 8, height: size.height + 2)
+      NSColor.black.withAlphaComponent(0.65).setFill()
+      NSBezierPath(roundedRect: badge, xRadius: 4, yRadius: 4).fill()
+      label.draw(in: badge.insetBy(dx: 4, dy: 1))
     }
   }
 }
@@ -155,6 +186,13 @@ final class ComposerAttachmentPreviewStrip: NSScrollView {
   var onRemove: ((ComposerAttachment.ID) -> Void)?
   var onPreview: ((ComposerAttachment.ID) -> Void)?
   private(set) var tiles: [ComposerAttachmentPreviewTile] = []
+  var isRemovalEnabled = true {
+    didSet {
+      if isRemovalEnabled != oldValue {
+        for tile in tiles { tile.isRemovalEnabled = isRemovalEnabled }
+      }
+    }
+  }
 
   private let tileContainer = AttachmentPreviewDocumentView()
   private let spacing: CGFloat = 8
@@ -190,11 +228,12 @@ final class ComposerAttachmentPreviewStrip: NSScrollView {
       tile.removeFromSuperview()
     }
     tiles = attachments.map { attachment in
-      let tile = existing[attachment.id] ?? ComposerAttachmentPreviewTile(attachment: attachment)
-      tile.update(attachment: attachment)
-      tile.onRemove = { [weak self] in self?.onRemove?(attachment.id) }
-      tile.onPreview = { [weak self] in self?.onPreview?(attachment.id) }
-      if tile.superview !== tileContainer { tileContainer.addSubview(tile) }
+      if let tile = existing[attachment.id] { return tile }
+      let tile = ComposerAttachmentPreviewTile(attachment: attachment)
+      tile.isRemovalEnabled = isRemovalEnabled
+      tile.onRemove = { [weak self, id = attachment.id] in self?.onRemove?(id) }
+      tile.onPreview = { [weak self, id = attachment.id] in self?.onPreview?(id) }
+      tileContainer.addSubview(tile)
       return tile
     }
     layoutTiles()

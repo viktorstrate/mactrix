@@ -11,13 +11,22 @@ struct MessageDownloadAttachment {
 
   var suggestedFilename: String {
     let name = (filename as NSString).lastPathComponent
-    let safeName = name.isEmpty || name == "." || name == ".." ? "Attachment" : name
-    if (safeName as NSString).pathExtension.isEmpty,
-      let fileExtension = UTType(mimeType: mimeType)?.preferredFilenameExtension
-    {
-      return "\(safeName).\(fileExtension)"
-    }
-    return safeName
+    let safeName = ["", ".", "..", "/"].contains(name) ? "Attachment" : name
+    let ext = (safeName as NSString).pathExtension.lowercased()
+    // AVFoundation won't open an otherwise valid media file with a generic .bin suffix.
+    let genericMedia =
+      ext == "bin" && (mimeType.hasPrefix("audio/") || mimeType.hasPrefix("video/"))
+    guard ext.isEmpty || genericMedia else { return safeName }
+    // Voice events from other clients may use a label in place of a filename.
+    let fileExtension: String? =
+      switch mimeType {
+      case "audio/ogg": "ogg"
+      case "audio/webm", "video/webm": "webm"
+      case "audio/mp4": "m4a"
+      default: UTType(mimeType: mimeType)?.preferredFilenameExtension
+      }
+    guard let fileExtension else { return safeName }
+    return "\((safeName as NSString).deletingPathExtension).\(fileExtension)"
   }
 
   static func attachments(for event: EventTimelineItem) -> [Self] {
@@ -50,23 +59,31 @@ struct MessageDownloadAttachment {
   private init(source: MediaSource, filename: String, mimeType: String) {
     self.source = source
     self.filename = filename
-    self.mimeType = mimeType
+    self.mimeType = mimeType.components(separatedBy: ";")[0]
+      .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
   }
 
   private init(_ image: ImageMessageContent) {
     self.init(source: image.source, filename: image.filename, mimeType: image.info?.mimetype ?? "")
   }
 
-  private init(_ video: VideoMessageContent) {
+  init(_ video: VideoMessageContent) {
     self.init(source: video.source, filename: video.filename, mimeType: video.info?.mimetype ?? "")
   }
 
-  private init(_ audio: AudioMessageContent) {
+  init(_ audio: AudioMessageContent) {
     self.init(source: audio.source, filename: audio.filename, mimeType: audio.info?.mimetype ?? "")
   }
 
   private init(_ file: FileMessageContent) {
     self.init(source: file.source, filename: file.filename, mimeType: file.info?.mimetype ?? "")
+  }
+
+  func mediaFile(using client: ClientProtocol) async throws -> MediaFileHandle {
+    try await client.getMediaFile(
+      mediaSource: source, filename: suggestedFilename,
+      mimeType: mimeType.isEmpty ? "application/octet-stream" : mimeType, useCache: true,
+      tempDir: NSTemporaryDirectory(), progressWatcher: nil)
   }
 
   @MainActor
@@ -80,7 +97,6 @@ struct MessageDownloadAttachment {
     panel.canCreateDirectories = true
     panel.isExtensionHidden = false
 
-    // startActionTask {
     guard await panel.beginSheetModal(for: window) == .OK,
       let destination = panel.url, !Task.isCancelled
     else { return }
@@ -89,10 +105,7 @@ struct MessageDownloadAttachment {
       if scopedAccess { destination.stopAccessingSecurityScopedResource() }
     }
     do {
-      let handle = try await matrixClient.client.getMediaFile(
-        mediaSource: attachment.source, filename: attachment.suggestedFilename,
-        mimeType: attachment.mimeType, useCache: true, tempDir: NSTemporaryDirectory(),
-        progressWatcher: nil)
+      let handle = try await attachment.mediaFile(using: matrixClient.client)
       try Task.checkCancellation()
       let writeTask = Task.detached {
         try withExtendedLifetime(handle) {
@@ -117,6 +130,5 @@ struct MessageDownloadAttachment {
       alert.informativeText = error.localizedDescription
       await alert.beginSheetModal(for: window)
     }
-    // }
   }
 }

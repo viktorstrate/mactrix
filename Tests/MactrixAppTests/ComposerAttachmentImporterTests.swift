@@ -357,7 +357,7 @@ struct ComposerAttachmentImporterTests {
     #expect(broken.preview == nil)
     let prepared = try await ComposerMediaPreparation.prepare(
       attachment: broken, caption: "", replyID: nil)
-    #expect(prepared.attachment.sourceURL == broken.sourceURL)
+    #expect(prepared.parameters.source == .file(filename: broken.sourceURL.path))
     let unknown = try await ComposerAttachmentImporter.importData(
       Data([1, 2]), filename: "binary.unknown")
     defer { try? ComposerAttachmentImporter.cleanupTemporaryAttachment(unknown) }
@@ -388,7 +388,7 @@ struct ComposerAttachmentImporterTests {
     #expect(!FileManager.default.fileExists(atPath: first.sourceURL.path))
   }
 
-  @Test @MainActor func pasteboardPrefersExistingFileOverImageBytes() throws {
+  @Test @MainActor func pasteboardPrefersExistingFileOverImageBytes() async throws {
     let directory = try makeTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let url = directory.appendingPathComponent("original.png")
@@ -401,11 +401,10 @@ struct ComposerAttachmentImporterTests {
     pasteboard.writeObjects([item])
     let inputs = ComposerAttachmentInputAdapter.inputs(from: pasteboard)
     #expect(inputs.count == 1)
-    guard case .file(let selected) = try #require(inputs.first) else {
-      Issue.record("Expected original file representation")
-      return
-    }
-    #expect(selected == url)
+    let attachment = try await ComposerAttachmentImporter.importInput(#require(inputs.first))
+    defer { try? ComposerAttachmentImporter.cleanupTemporaryAttachment(attachment) }
+    #expect(attachment.filename == url.lastPathComponent)
+    #expect(try Data(contentsOf: attachment.sourceURL) == Data(contentsOf: url))
   }
 
   @Test func preparationRefreshesSizeWithoutReclassifyingAndRejectsDeletedSource() async throws {

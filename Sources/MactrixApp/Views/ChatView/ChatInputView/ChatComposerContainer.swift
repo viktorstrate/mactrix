@@ -16,7 +16,8 @@ final class ChatComposerContainer: NSView {
   private static let replyInset: CGFloat = 10
   private static let bottomSpacing: CGFloat = 10
 
-  let editor = ComposerMentionTextView()
+  let inputBar = ComposerInputBar()
+  var editor: ComposerMentionTextView { inputBar.editor }
   let reply = MessageReplyPreviewView()
   let attachments = ComposerAttachmentPreviewStrip()
   let dropDestination = ComposerAttachmentDropDestination()
@@ -69,8 +70,13 @@ final class ChatComposerContainer: NSView {
     stack.alignment = .width
     stack.spacing = Self.sectionSpacing
     stack.detachesHiddenViews = true
-    stack.translatesAutoresizingMaskIntoConstraints = true
-    stack.autoresizingMask = []
+    // Let section heights determine the stack height. During a resize the composer may
+    // still have its previous frame when AppKit lays out the new recording controls.
+    NSLayoutConstraint.activate([
+      stack.leadingAnchor.constraint(equalTo: surface.leadingAnchor),
+      stack.trailingAnchor.constraint(equalTo: surface.trailingAnchor),
+      stack.bottomAnchor.constraint(equalTo: surface.bottomAnchor),
+    ])
 
     reply.translatesAutoresizingMaskIntoConstraints = false
     replyWrapper.addSubview(reply)
@@ -92,7 +98,7 @@ final class ChatComposerContainer: NSView {
           for: details, width: max(1, width - 2 * Self.replyInset))
       },
       Section(view: attachments) { _ in ComposerAttachmentPreviewStrip.height },
-      Section(view: editor) { [weak self] width in self?.editor.height(for: width) ?? 0 },
+      Section(view: inputBar) { [weak self] width in self?.inputBar.height(for: width) ?? 0 },
     ]
     for section in sections {
       section.view.translatesAutoresizingMaskIntoConstraints = false
@@ -147,6 +153,7 @@ final class ChatComposerContainer: NSView {
   }
 
   func setReply(details: EmbeddedEventDetails?) {
+    guard details != nil || replyDetails != nil else { return }
     replyDetails = details
     if let details { reply.configure(details: details) }
     reply.isHidden = details == nil
@@ -155,13 +162,16 @@ final class ChatComposerContainer: NSView {
   }
 
   func setAttachments(_ attachments: [ComposerAttachment]) {
+    // Attachments are immutable. Caption edits shouldn't reconfigure the preview strip.
+    guard !attachments.elementsEqual(self.attachments.tiles, by: { $0.id == $1.attachment.id })
+    else { return }
     self.attachments.update(attachments: attachments)
     self.attachments.isHidden = attachments.isEmpty
     invalidateSizing()
   }
 
   private var topInset: CGFloat {
-    sections.contains { $0.view !== editor && !$0.view.isHidden } ? Self.sectionSpacing : 0
+    sections.contains { $0.view !== inputBar && !$0.view.isHidden } ? Self.sectionSpacing : 0
   }
 
   private func measuredSections(for width: CGFloat) -> [(
@@ -172,7 +182,7 @@ final class ChatComposerContainer: NSView {
     return visible.enumerated().map { index, section in
       let next = visible.dropFirst(index + 1).first
       // The editor supplies its own clickable inset; don't add an external gap above it.
-      let spacing: CGFloat = next == nil || next?.view === editor ? 0 : Self.sectionSpacing
+      let spacing: CGFloat = next == nil || next?.view === inputBar ? 0 : Self.sectionSpacing
       return (section, section.measure(contentWidth), spacing)
     }
   }
@@ -192,7 +202,6 @@ final class ChatComposerContainer: NSView {
       section.heightConstraint.constant = height
       section.heightConstraint.isActive = true
     }
-
   }
 
   func invalidateSizing() {
@@ -208,10 +217,6 @@ final class ChatComposerContainer: NSView {
 
   override func layout() {
     updateSectionHeights(for: bounds.width)
-    stack.frame = NSRect(
-      x: Self.horizontalInset, y: Self.bottomSpacing,
-      width: max(0, bounds.width - 2 * Self.horizontalInset),
-      height: max(0, bounds.height - topInset - Self.bottomSpacing))
     super.layout()
   }
 

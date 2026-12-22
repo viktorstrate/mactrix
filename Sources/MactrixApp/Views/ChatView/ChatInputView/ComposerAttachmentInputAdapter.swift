@@ -6,7 +6,10 @@ import UniformTypeIdentifiers
 @MainActor
 enum ComposerAttachmentInputAdapter {
   static var dragTypes: [NSPasteboard.PasteboardType] {
-    ([UTType.fileURL.identifier, UTType.pdf.identifier]
+    ([
+      UTType.fileURL.identifier, UTType.pdf.identifier, UTType.audio.identifier,
+      UTType.movie.identifier, UTType.video.identifier,
+    ]
       + (CGImageSourceCopyTypeIdentifiers() as? [String] ?? []))
       .map { NSPasteboard.PasteboardType($0) }
   }
@@ -19,8 +22,11 @@ enum ComposerAttachmentInputAdapter {
   }
 
   private static func rawTypes(_ identifiers: [String]) -> [UTType] {
-    let types = identifiers.compactMap(ComposerAttachmentImporter.supportedRawType)
-    return types.filter { $0 == .pdf } + types.filter { $0 == .png }
+    let all = identifiers.compactMap(ComposerAttachmentImporter.supportedRawType)
+    // Prefer a movie or audio stream over an accompanying poster image.
+    let media = all.filter(ComposerAttachmentImporter.isAudiovisual)
+    let types = all.filter { !ComposerAttachmentImporter.isAudiovisual($0) }
+    return media + types.filter { $0 == .pdf } + types.filter { $0 == .png }
       + types.filter { $0 != .pdf && $0 != .png && $0 != .tiff }
       + types.filter { $0 == .tiff }
   }
@@ -46,7 +52,7 @@ enum ComposerAttachmentInputAdapter {
   }
 
   /// Capture supported bytes before another copy can replace the pasteboard.
-  static func inputs(from pasteboard: NSPasteboard, captureFiles: Bool = false)
+  static func inputs(from pasteboard: NSPasteboard)
     -> [ComposerAttachmentImporter.Input]
   {
     let identifiers = advertisedTypes(from: pasteboard)
@@ -54,19 +60,7 @@ enum ComposerAttachmentInputAdapter {
       let urls =
         pasteboard.readObjects(
           forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-      return urls.compactMap { url in
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        if captureFiles {
-          // Drag access may end as soon as performDragOperation returns.
-          return (try? ComposerAttachmentImporter.copyToTemporaryStorage(from: url))
-            .map { .ownedFile($0) }
-        }
-        guard (try? ComposerAttachmentImporter.readableRegularFile(at: url)) != nil else {
-          return nil
-        }
-        return .file(url)
-      }
+      return urls.map { ComposerAttachmentImporter.captureFile(at: $0) }
     }
     guard !containsText(identifiers) else { return [] }
     let items = pasteboard.pasteboardItems ?? []
@@ -81,10 +75,13 @@ enum ComposerAttachmentInputAdapter {
   private static func rawInput(
     types: [NSPasteboard.PasteboardType], data: (NSPasteboard.PasteboardType) -> Data?
   ) -> ComposerAttachmentImporter.Input? {
-    let representations = rawTypes(types.map(\.rawValue)).compactMap { type in
-      data(NSPasteboard.PasteboardType(type.identifier)).map {
-        ComposerAttachmentImporter.RawRepresentation(data: $0, type: type)
-      }
+    var representations: [ComposerAttachmentImporter.RawRepresentation] = []
+    for type in rawTypes(types.map(\.rawValue)) {
+      guard let bytes = data(.init(type.identifier)), !bytes.isEmpty else { continue }
+      representations.append(.init(data: bytes, type: type))
+      // Avoid materializing alternate encodings and poster images for a movie.
+      // Only image representations need a fallback when their headers don't match.
+      if ComposerAttachmentImporter.isAudiovisual(type) || type == .pdf { break }
     }
     return representations.isEmpty ? nil : .rawRepresentations(representations)
   }

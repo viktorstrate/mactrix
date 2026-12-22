@@ -1,60 +1,60 @@
+import AppKit
 import Foundation
 import MatrixRustSDK
 
 struct PreparedMediaUpload {
-  enum Media {
-    case image(ImageInfo, thumbnailSource: UploadSource?)
-    case video(VideoInfo, thumbnailSource: UploadSource?)
-    case audio(AudioInfo)
-    case file(FileInfo)
-  }
-
-  let attachment: ComposerAttachment
   let parameters: UploadParameters
-  let media: Media
+  let media: AttachmentKind
 
   var asGalleryItemInfo: GalleryItemInfo {
-    switch self.media {
-    case .audio(let audio):
-      GalleryItemInfo.audio(
-        audioInfo: audio,
-        source: parameters.source,
-        caption: parameters.caption,
-        formattedCaption: nil,
-      )
-    case .file(let file):
-      GalleryItemInfo.file(
-        fileInfo: file,
-        source: parameters.source,
-        caption: parameters.caption,
-        formattedCaption: nil,
-      )
-    case .image(let image, let thumbnailSource):
-      GalleryItemInfo.image(
-        imageInfo: image,
-        source: parameters.source,
-        caption: parameters.caption,
-        formattedCaption: nil,
-        thumbnailSource: thumbnailSource,
-      )
-    case .video(let video, let thumbnailSource):
-      GalleryItemInfo.video(
-        videoInfo: video,
-        source: parameters.source,
-        caption: parameters.caption,
-        formattedCaption: nil,
-        thumbnailSource: thumbnailSource,
-      )
+    get throws {
+      switch self.media {
+      case .voice:
+        // The SDK only supports standalone voice messages.
+        throw CocoaError(.featureUnsupported)
+      case .audio(let audio):
+        GalleryItemInfo.audio(
+          audioInfo: audio,
+          source: parameters.source,
+          caption: parameters.caption,
+          formattedCaption: nil,
+        )
+      case .file(let file):
+        GalleryItemInfo.file(
+          fileInfo: file,
+          source: parameters.source,
+          caption: parameters.caption,
+          formattedCaption: nil,
+        )
+      case .image(let image, let thumbnailSource):
+        GalleryItemInfo.image(
+          imageInfo: image,
+          source: parameters.source,
+          caption: parameters.caption,
+          formattedCaption: nil,
+          thumbnailSource: thumbnailSource,
+        )
+      case .video(let video, let thumbnailSource):
+        GalleryItemInfo.video(
+          videoInfo: video,
+          source: parameters.source,
+          caption: parameters.caption,
+          formattedCaption: nil,
+          thumbnailSource: thumbnailSource,
+        )
+      }
     }
   }
 }
 
 enum ComposerMediaPreparation {
   /// Validate the source without discarding the selected representation metadata.
-  static func prepare(
-    attachment: ComposerAttachment, caption: String, replyID: String?, mentions: Mentions? = nil
+  @concurrent static func prepare(
+    attachment: ComposerAttachment, caption: String, replyID: String?, mentions: Mentions? = nil,
+    voiceWaveform: [Float]? = nil
   ) async throws -> PreparedMediaUpload {
-    let byteCount = try ComposerAttachmentImporter.validateSource(attachment)
+    try Task.checkCancellation()
+    let size = UInt64(try ComposerAttachmentImporter.validateSource(attachment))
     let source = UploadSource.file(filename: attachment.sourceURL.path)
     let parameters = UploadParameters(
       source: source,
@@ -63,40 +63,45 @@ enum ComposerMediaPreparation {
       mentions: mentions,
       inReplyTo: replyID,
       extraContentJson: nil)
-    let size = UInt64(byteCount)
-
+    let media: AttachmentKind
     switch attachment.kind {
     case .image:
-      return PreparedMediaUpload(
-        attachment: attachment, parameters: parameters,
-        media: .image(
-          ImageInfo(
-            height: attachment.pixelHeight.map(UInt64.init),
-            width: attachment.pixelWidth.map(UInt64.init),
-            mimetype: attachment.mimeType, size: size, thumbnailInfo: nil, thumbnailSource: nil,
-            blurhash: nil, isAnimated: nil),
-          thumbnailSource: nil))
+      media = .image(
+        imageInfo: ImageInfo(
+          height: attachment.pixelHeight.map(UInt64.init),
+          width: attachment.pixelWidth.map(UInt64.init),
+          mimetype: attachment.mimeType, size: size, thumbnailInfo: nil, thumbnailSource: nil,
+          blurhash: nil, isAnimated: nil),
+        thumbnailSource: nil)
     case .video:
-      return PreparedMediaUpload(
-        attachment: attachment, parameters: parameters,
-        media: .video(
-          VideoInfo(
-            duration: attachment.duration, height: attachment.pixelHeight.map(UInt64.init),
-            width: attachment.pixelWidth.map(UInt64.init), mimetype: attachment.mimeType,
-            size: size,
-            thumbnailInfo: nil, thumbnailSource: nil, blurhash: nil),
-          thumbnailSource: nil))
+      let thumbnail = videoThumbnail(attachment.preview)
+      media = .video(
+        videoInfo: VideoInfo(
+          duration: attachment.duration, height: attachment.pixelHeight.map(UInt64.init),
+          width: attachment.pixelWidth.map(UInt64.init), mimetype: attachment.mimeType, size: size,
+          thumbnailInfo: thumbnail?.info, thumbnailSource: nil, blurhash: nil),
+        thumbnailSource: thumbnail?.source)
     case .audio:
-      return PreparedMediaUpload(
-        attachment: attachment, parameters: parameters,
-        media: .audio(
-          AudioInfo(duration: attachment.duration, size: size, mimetype: attachment.mimeType)))
+      let info = AudioInfo(duration: attachment.duration, size: size, mimetype: attachment.mimeType)
+      media = voiceWaveform.map { .voice(audioInfo: info, waveform: $0) } ?? .audio(audioInfo: info)
     case .file:
-      return PreparedMediaUpload(
-        attachment: attachment, parameters: parameters,
-        media: .file(
-          FileInfo(
-            mimetype: attachment.mimeType, size: size, thumbnailInfo: nil, thumbnailSource: nil)))
+      media = .file(
+        fileInfo: FileInfo(
+          mimetype: attachment.mimeType, size: size, thumbnailInfo: nil, thumbnailSource: nil))
     }
+    return PreparedMediaUpload(parameters: parameters, media: media)
+  }
+
+  private static func videoThumbnail(_ preview: NSImage?) -> (
+    info: ThumbnailInfo, source: UploadSource
+  )? {
+    guard let bitmap = preview?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+      let data = NSBitmapImageRep(cgImage: bitmap).representation(
+        using: .jpeg, properties: [.compressionFactor: 0.8])
+    else { return nil }
+    let info = ThumbnailInfo(
+      height: UInt64(bitmap.height), width: UInt64(bitmap.width), mimetype: "image/jpeg",
+      size: UInt64(data.count))
+    return (info, .data(bytes: data, filename: "thumbnail.jpg"))
   }
 }

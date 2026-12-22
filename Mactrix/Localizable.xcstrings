@@ -580,6 +580,22 @@
         }
       }
     },
+    "Allow Mactrix to use the microphone in System Settings under Privacy & Security → Microphone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giv Mactrix adgang til mikrofonen i Systemindstillinger under Anonymitet & sikkerhed → Mikrofon."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube Mactrix in den Systemeinstellungen unter „Datenschutz & Sicherheit“ → „Mikrofon“ den Zugriff auf das Mikrofon."
+          }
+        }
+      }
+    },
     "Always" : {
       "localizations" : {
         "da" : {
@@ -644,6 +660,22 @@
         }
       }
     },
+    "Attach files" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vedhæft filer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien anhängen"
+          }
+        }
+      }
+    },
     "Attachments" : {
       "localizations" : {
         "da" : {
@@ -672,44 +704,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Audio"
-          }
-        }
-      }
-    },
-    "Audio: " : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lyd: "
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio: "
-          }
-        }
-      }
-    },
-    "Audio: %@ %@" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lyd: %1$@ %2$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio: %1$@ %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Audio: %1$@ %2$@"
           }
         }
       }
@@ -905,6 +899,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Cancel playback" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuller afspilning"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabe abbrechen"
           }
         }
       }
@@ -1267,6 +1277,22 @@
         }
       }
     },
+    "Check that a microphone is connected and available." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollér, at en mikrofon er tilsluttet og tilgængelig."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe, ob ein Mikrofon angeschlossen und verfügbar ist."
+          }
+        }
+      }
+    },
     "Checking for a backup…" : {
       "localizations" : {
         "da" : {
@@ -1504,6 +1530,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wiederherstellungsschlüssel konnte nicht überprüft werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t attach file" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke vedhæfte filen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei konnte nicht angehängt werden"
+          }
+        }
+      }
+    },
+    "Couldn’t play audio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke afspille lyd"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio konnte nicht abgespielt werden"
+          }
+        }
+      }
+    },
+    "Couldn’t play video" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke afspille video"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video konnte nicht abgespielt werden"
+          }
+        }
+      }
+    },
+    "Couldn’t record voice message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke optage talebesked"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachnachricht konnte nicht aufgenommen werden"
+          }
+        }
+      }
+    },
+    "Couldn’t send message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke sende beskeden"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachricht konnte nicht gesendet werden"
           }
         }
       }
@@ -1899,6 +2005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Direktnachrichten"
+          }
+        }
+      }
+    },
+    "Discard recording" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kassér optagelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme verwerfen"
           }
         }
       }
@@ -3972,6 +4094,22 @@
         }
       }
     },
+    "Microphone access…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adgang til mikrofon…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonzugriff…"
+          }
+        }
+      }
+    },
     "missing authority separator" : {
       "localizations" : {
         "da" : {
@@ -4123,22 +4261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine Sicherung gefunden"
-          }
-        }
-      }
-    },
-    "no caption" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ingen billedtekst"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "keine Beschriftung"
           }
         }
       }
@@ -4567,6 +4689,22 @@
         }
       }
     },
+    "Pause audio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sæt lyd på pause"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio pausieren"
+          }
+        }
+      }
+    },
     "People & Body" : {
       "localizations" : {
         "da" : {
@@ -4599,6 +4737,22 @@
         }
       }
     },
+    "Play audio" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspil lyd"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio abspielen"
+          }
+        }
+      }
+    },
     "Play video" : {
       "localizations" : {
         "da" : {
@@ -4611,6 +4765,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Video abspielen"
+          }
+        }
+      }
+    },
+    "Playback position" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afspilningsposition"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabeposition"
           }
         }
       }
@@ -4643,6 +4813,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spitznamen bevorzugen"
+          }
+        }
+      }
+    },
+    "Preparing audio…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klargør lyd…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio wird vorbereitet…"
           }
         }
       }
@@ -4922,6 +5108,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zuletzt verwendet"
+          }
+        }
+      }
+    },
+    "Record voice message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optag talebesked"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachnachricht aufnehmen"
+          }
+        }
+      }
+    },
+    "Recording" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optager"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme läuft"
+          }
+        }
+      }
+    },
+    "Recording stopped unexpectedly. Check your microphone and try again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optagelsen stoppede uventet. Kontrollér mikrofonen, og prøv igen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme wurde unerwartet beendet. Prüfe dein Mikrofon und versuche es erneut."
           }
         }
       }
@@ -5312,7 +5546,39 @@
         }
       }
     },
+    "Retry audio playback" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv at afspille lyden igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio erneut abspielen"
+          }
+        }
+      }
+    },
     "Retry Sending" : {},
+    "Retry video playback" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv at afspille videoen igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video erneut abspielen"
+          }
+        }
+      }
+    },
     "revoked invitation for %@ to join the room" : {
       "localizations" : {
         "da" : {
@@ -5770,6 +6036,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nachricht senden"
+          }
+        }
+      }
+    },
+    "Send voice message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send talebesked"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachnachricht senden"
           }
         }
       }
@@ -7602,6 +7884,38 @@
         }
       }
     },
+    "Stop recording" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop optagelse"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme stoppen"
+          }
+        }
+      }
+    },
+    "Stop recording in the other chat before starting a new voice message." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop optagelsen i den anden chat, før du starter en ny talebesked."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende die Aufnahme im anderen Chat, bevor du eine neue Sprachnachricht aufnimmst."
+          }
+        }
+      }
+    },
     "Switch account" : {},
     "Switch account, current: %@" : {},
     "Switch accounts from the sidebar or the Account menu." : {},
@@ -7653,14 +7967,60 @@
         }
       }
     },
-    "The attachment is no longer available." : {},
-    "The attachment's file type isn't recognized." : {},
+    "The attachment is no longer available." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den vedhæftede fil er ikke længere tilgængelig."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Anhang ist nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "The attachment's file type isn't recognized." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den vedhæftede fils type genkendes ikke."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Dateityp des Anhangs wurde nicht erkannt."
+          }
+        }
+      }
+    },
     "The original message isn't loaded." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Den oprindelige besked er ikke indlæst."
+          }
+        }
+      }
+    },
+    "The recording was too short. Try recording a longer message." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optagelsen var for kort. Prøv at optage en længere besked."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahme war zu kurz. Versuche, eine längere Nachricht aufzunehmen."
           }
         }
       }
@@ -8679,6 +9039,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Space öffnen"
+          }
+        }
+      }
+    },
+    "Voice message" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talebesked"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachnachricht"
           }
         }
       }

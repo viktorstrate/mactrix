@@ -6,13 +6,14 @@ import MatrixRustSDK
 @MainActor
 final class MessageAttachmentContent {
   enum Kind: Hashable {
-    case image, video, file, unsupported
+    case image, video, audio, file, unsupported
 
     init(item: GalleryItemType) {
       switch item {
       case .image: self = .image
       case .video: self = .video
-      case .file, .audio: self = .file
+      case .audio: self = .audio
+      case .file: self = .file
       case .other: self = .unsupported
       }
     }
@@ -26,6 +27,7 @@ final class MessageAttachmentContent {
     switch kind {
     case .image: view = MessageImageContentView()
     case .video: view = MessageVideoContentView()
+    case .audio: view = MessageAudioContentView()
     case .file: view = MessageFileContentView()
     case .unsupported: view = MessageTextContentView()
     }
@@ -40,8 +42,7 @@ final class MessageAttachmentContent {
     case .file(let file):
       (view as? MessageFileContentView)?.configure(file: file, matrixClient: matrixClient)
     case .audio(let audio):
-      (view as? MessageFileContentView)?.configure(
-        file: Self.fileFallback(for: audio), matrixClient: matrixClient)
+      (view as? MessageAudioContentView)?.configure(audio: audio, matrixClient: matrixClient)
     case .other(let itemtype, let body):
       (view as? MessageTextContentView)?.configureCaption(
         String(localized: "Unsupported attachment (\(itemtype)): \(body)"), formatted: nil,
@@ -58,8 +59,7 @@ final class MessageAttachmentContent {
     case .file(let file):
       return (view as? MessageFileContentView)?.height(for: file, width: width) ?? 0
     case .audio(let audio):
-      return (view as? MessageFileContentView)?.height(
-        for: Self.fileFallback(for: audio), width: width) ?? 0
+      return (view as? MessageAudioContentView)?.height(for: audio, width: width) ?? 0
     case .other(let itemtype, let body):
       return (view as? MessageTextContentView)?.height(
         forCaption: String(localized: "Unsupported attachment (\(itemtype)): \(body)"),
@@ -71,6 +71,7 @@ final class MessageAttachmentContent {
   func prepareForReuse() {
     (view as? MessageImageContentView)?.resetMedia()
     (view as? MessageVideoContentView)?.resetMedia()
+    (view as? MessageAudioContentView)?.resetMedia()
     (view as? MessageFileContentView)?.resetMedia()
     view.handleMatrixUri = nil
     view.onSelectRequest = nil
@@ -81,10 +82,4 @@ final class MessageAttachmentContent {
     }
   }
 
-  // Until an audio player is available, preserve its source and captions in a previewable file view.
-  private static func fileFallback(for audio: AudioMessageContent) -> FileMessageContent {
-    FileMessageContent(
-      filename: audio.filename, caption: audio.caption, formattedCaption: audio.formattedCaption,
-      source: audio.source, info: nil)
-  }
 }
