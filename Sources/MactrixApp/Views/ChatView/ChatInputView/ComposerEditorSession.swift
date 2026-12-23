@@ -7,6 +7,9 @@ final class ComposerEditorSession {
   let composer: ChatComposerState
   private(set) var fulfilledFocus = 0
   private var requestedFocus = 0
+  /// The composer text the editor last loaded or reported.
+  private var syncedText: String?
+  private var isLoadingText = false
   private var focusTask: Task<Void, Never>?
 
   init(editor: DynamicTextView, composer: ChatComposerState) {
@@ -17,7 +20,12 @@ final class ComposerEditorSession {
   func synchronize(text: String, enabled: Bool, placeholder: String, fontSize: Int) {
     let font = NSFont.systemFont(ofSize: CGFloat(fontSize))
     if editor.font != font { editor.font = font }
-    if projectedText != text {
+    // Marked text, such as an inline prediction, is not part of the composer text yet. Leave it
+    // alone unless the composer text really changed.
+    let hasOnlyUncommittedChanges = editor.hasMarkedText() && text == syncedText
+    if projectedText != text, !hasOnlyUncommittedChanges {
+      isLoadingText = true
+      defer { isLoadingText = false }
       if let editor = editor as? ComposerMentionTextView {
         editor.setMarkdown(text)
       } else {
@@ -25,6 +33,7 @@ final class ComposerEditorSession {
         editor.invalidateIntrinsicContentSize()
       }
     }
+    syncedText = text
     editor.placeholderAttributedString = NSAttributedString(
       string: placeholder,
       attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor])
@@ -39,8 +48,9 @@ final class ComposerEditorSession {
   }
 
   func textDidChange() {
-    guard editor.isEditable else { return }
+    guard editor.isEditable, !isLoadingText else { return }
     if composer.text != projectedText { composer.text = projectedText }
+    syncedText = composer.text
   }
 
   private var projectedText: String {

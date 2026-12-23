@@ -60,6 +60,7 @@ final class ComposerMentionTextView: DynamicTextView {
     endMentionAutocomplete()
     mentionInputChangeDepth += 1
     defer { mentionInputChangeDepth -= 1 }
+    endMarkedText()
     let attributes = typingAttributes.filter { $0.key != .attachment }
     let text = NSMutableAttributedString(string: markdown, attributes: attributes)
     for mention in parseMarkdownMentions(markdown).reversed() {
@@ -74,6 +75,17 @@ final class ComposerMentionTextView: DynamicTextView {
     restoreMentionAvatars()
     invalidateIntrinsicContentSize()
     needsDisplay = true
+  }
+
+  /// Ends any composition or inline prediction, so AppKit doesn't have to while the text storage is
+  /// being replaced.
+  private func endMarkedText() {
+    guard hasMarkedText() else { return }
+    // An inline prediction withdraws itself on a text change, using the range it was inserted at.
+    // `unmarkText` changes the text first, which makes that range stale and corrupts the marked
+    // range, so let the prediction go before unmarking.
+    super.didChangeText()
+    if hasMarkedText() { unmarkText() }
   }
 
   override func didChangeText() {
